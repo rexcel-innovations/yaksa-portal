@@ -1,0 +1,26 @@
+.hub .bar,.hub .panel{width:min(94%,1020px)}
+.hub .tabs,.hub .metrics{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}
+.hub .tabs button{padding:10px 15px;border-radius:9px;color:var(--blue);background:var(--mist);font-size:14px}
+.hub .tabs button[aria-pressed=true]{background:var(--blue);color:white}
+.hub article{margin:14px 0;padding:22px}
+.hub .metrics article{flex:1;min-width:145px;margin:0}
+.hub .metrics strong{font:700 32px var(--serif)}
+.hub small,.hub .line,.hub progress{display:block;margin:8px 0}
+.hub progress{width:100%;accent-color:var(--blue)}
+.hub summary small{font-weight:400;color:var(--reading)}
+.hub details{padding:6px 0}
+.hub details img{max-height:480px}
+.hub .bar a{min-height:44px;display:flex;align-items:center}
+@media(max-width:600px){.hub .panel{padding:16px}.hub article{padding:14px}.hub .tabs button{padding:8px 11px}.hub .brand{font-size:18px}}
+.hub .metrics article:last-child{flex-basis:max-content}
+.hub .metrics strong{font-size:clamp(23px,3.6vw,32px);font-variant-numeric:tabular-nums}
+@media(max-width:520px){
+  .hub .metrics article{flex:1 1 42%;min-width:0;padding:14px}
+  .hub .metrics article:last-child{flex-basis:100%}
+  .hub .metrics article:nth-child(3){flex-basis:100%}
+}
+.governance{overflow-wrap:anywhere}
+.governance article,.governance form,.governance fieldset,.governance select,.governance input{min-width:0;max-width:100%}
+.governance small{border-left:3px solid var(--mist);padding-left:12px}
+.governance .btn{white-space:normal}
+.hub .bar{flex-wrap:wrap;padding-block:12px}

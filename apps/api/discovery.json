@@ -1,0 +1,31 @@
+[
+  {
+    "slug":"scholarship","type":"scholarship","provider":"Kano Scholars Fund","level":"undergraduate","route":"external","members":false,
+    "benefit":["Tuition and textbook support for one academic session.","Tallafin kuɗin makaranta da littattafai na shekara ɗaya."],
+    "criteria":["Current undergraduates at a recognised institution in Kano.","Ɗaliban digiri a makarantar da aka amince da ita a Kano."]
+  },
+  {
+    "slug":"training","type":"training","provider":"YAKSA Computer Academy","level":"secondary","route":"hosted","members":false,
+    "benefit":["Six guided computer sessions and access to a practice lab.","Darussan kwamfuta shida da damar yin atisaye."],
+    "criteria":["Secondary school leavers with little or no computer experience.","Waɗanda suka kammala sakandare ba tare da ƙwarewa a kwamfuta ba."]
+  },
+  {
+    "slug":"internship","type":"internship","provider":"Kano Learning Lab","level":"undergraduate","route":"hosted","members":true,
+    "benefit":["Fieldwork supervision and a transport allowance.","Jagoranci a aikin bincike da alawus na sufuri."],
+    "criteria":["Undergraduates available for four weeks of interviews in Kano.","Ɗaliban digiri da za su iya yin hira da jama’a a Kano na makonni huɗu."]
+  },
+  {
+    "slug":"education-fellowship","type":"fellowship","provider":"Kano Learning Lab","level":"postgraduate","route":"external","members":true,
+    "title":["Education research fellowship","Tallafin binciken ilimi"],"closes":"2027-05-20",
+    "description":["Prepare a research proposal and a letter from your supervisor.","Shirya tsarin bincike da wasiƙa daga mai kula da bincikenka."],
+    "benefit":["Research mentorship and a small project grant.","Jagoranci da ƙaramin tallafin bincike."],
+    "criteria":["Postgraduate students studying access to education.","Ɗaliban digiri na gaba masu bincike kan samun ilimi."]
+  },
+  {
+    "slug":"past-grant","type":"scholarship","provider":"Kano Scholars Fund","level":"secondary","route":"external","members":false,
+    "title":["School supplies grant","Tallafin kayan makaranta"],"closes":"2026-10-01",
+    "description":["This round has ended. No further submissions are accepted.","An rufe wannan zagaye. Ba a karɓar ƙarin buƙatu."],
+    "benefit":["Books and stationery.","Littattafai da kayan rubutu."],
+    "criteria":["Secondary students in Kano.","Ɗaliban sakandare a Kano."]
+  }
+]

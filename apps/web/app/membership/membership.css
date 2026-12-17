@@ -1,0 +1,29 @@
+.membership{min-height:100vh;background:linear-gradient(155deg,#def1fc,#f4f9fc 48%);padding-bottom:64px}
+.membership .bar,.panel{width:min(92%,800px);margin:auto}
+.panel{background:white;box-shadow:0 16px 50px #173e5910;border:1px solid var(--line);border-radius:18px;padding:clamp(18px,4vw,46px);overflow-wrap:anywhere}
+.panel h1{font-size:clamp(36px,5vw,56px)}
+.panel h2{font-size:30px;margin-top:30px}
+.panel p{font-size:16px}
+.membership button{cursor:pointer;border:0;font:600 16px var(--sans);min-height:44px}
+.membership button:disabled{cursor:wait;opacity:.65}
+.membership .text{background:none;color:var(--blue);padding:6px 0}
+.membership .text:hover{text-decoration:underline}
+.panel .work{border:0;padding:0;margin:0}
+.panel fieldset{min-width:0;border:1px solid var(--line);border-radius:12px;margin:20px 0}
+.panel label{display:block;font-size:15px;font-weight:600;margin:14px 0}
+.panel input:not([type=checkbox]),.panel select,.panel textarea{font:400 16px var(--sans);border:1px solid #8da4b3;border-radius:8px;display:block;margin-top:6px;width:100%;min-height:48px;padding:10px;background:#fcfeff;color:var(--ink)}
+.panel input[type=checkbox]{height:19px;width:19px;vertical-align:middle;margin:0 10px 0 0;accent-color:var(--blue)}
+.panel .btn{display:block;margin:18px 0}
+.panel .pair{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
+.panel .pair label{min-width:0}
+.panel .summary,.panel .secret{padding:18px;background:var(--mist);border-radius:12px;margin:20px 0}
+.panel .summary h2{margin:0}
+.panel .secret{background:#fff9ce}
+.panel .actions{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.panel .row{display:block;width:100%;text-align:left;background:white;color:var(--blue);padding:18px 0;border-bottom:1px solid var(--line)}
+.panel img{max-width:100%}
+.panel .digital{border-radius:15px}
+.panel dt{font-weight:600}
+.panel dd{margin:0 0 12px}
+.panel [role=alert]{color:#952614;padding:14px;background:#fff4ee}
+@media(max-width:600px){.panel .pair{display:block}.panel .btn{width:100%}}

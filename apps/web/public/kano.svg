@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 600" fill="none">
+<defs>
+ <linearGradient id="wall" x2=".1" y2="1"><stop stop-color="#ffd68e"/><stop offset="1" stop-color="#dc804f"/></linearGradient>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#92d6f5"/><stop offset="1" stop-color="#fff4c9"/></linearGradient>
+ <path id="arch" d="M-14 0v-25q0-12 14-19 14 7 14 19V0Z"/>
+ <g id="tower">
+ <path fill="#639fb8" d="M-13 0l5-155 8-26 8 26 13 155z"/>
+ <path fill="#91c5d6" d="M-13 0l5-155 8-26V0"/>
+ <path stroke="#5089a9" stroke-width="5" d="M-11-132h22m-21 13h20M-12-75h24"/>
+ </g>
+ <g id="palm">
+ <path d="M0 2Q-5-105 17-189Q3-90 11 2" fill="#144c65"/>
+ <path fill="#11647b" d="M16-181q-50-49-86 12 34-22 46-16l-8 6 21-5-10 6 31 1q-70 2-65 67 9-27 29-40l-2 9 8-12 5 2 21-19q-32 50 0 76-10-21 12-74l18 22 1-8 11 15-1-11 18 36q12-51-40-65l38 2-8-7 45 16q-24-44-80-18 14-26 54-36-43-6-58 27-6-53-53-44 36 18 53 58Z"/>
+ </g>
+ <g id="post">
+ <path fill="#b55a3e" d="M0 0l14-191 11-23 17 7 6 18L66 0Z"/>
+ <path fill="url(#wall)" d="M0 0l14-191 11-23 9 25L46 0Z"/>
+ <path stroke="#ffe4a1" stroke-width="4" d="M14-171h19m-21 7h23"/>
+ </g>
+ <path id="bird" stroke="#205574" stroke-width="3" stroke-linecap="round" d="M0 0q12-2 17 8 3-10 15-12"/>
+ <pattern id="trim" width="32" height="24" patternUnits="userSpaceOnUse"><path stroke="#fff0bc" stroke-width="3" d="M0 12 16 1l16 11-16 11Z"/><circle cx="16" cy="12" r="3" fill="#fff0bc"/></pattern>
+ <clipPath id="scene"><path d="M30 544Q109 503 100 362C94 233 168 172 257 151S395 38 561 57Q724 71 820 165V600H0Z"/></clipPath>
+</defs>
+<g clip-path="url(#scene)">
+<path fill="url(#sky)" d="M0 0H820V600H0Z"/>
+<circle cx="565" cy="219" r="108" fill="#fff0a0"/>
+<path fill="#fffdf1" d="M55 233h328q-15-11-70-10-14-34-61-17-24-73-100-29Zm510-64h294v-57q-120-42-156 26-42-13-61 19Z"/>
+<path fill="#a4c9ca" d="M0 366q165-92 282-61t236 8 302-48v232H0"/>
+<use href="#tower" transform="translate(215 388) scale(.85)"/><use href="#tower" transform="translate(335 388) scale(.85)"/>
+<path fill="#72afc3" d="M225 390v-63q-8-30 50-55 56 25 50 55v63"/>
+<path fill="#5390ab" d="M275 272q37 30 27 56h23q8-31-50-56m-56 56h114v9H219z"/>
+<path stroke="#578fac" stroke-width="3" d="M275 274v-21"/>
+<path fill="#568da4" d="M0 359h164v-14h37v12h48v-8h48v29h301v-33h88v-20h44v27h90v151H0Z"/>
+<use href="#palm" transform="translate(676 420) scale(.86)"/>
+<path fill="#d68557" d="M0 434l440-57 380 16v120H0"/>
+<path fill="#ffca80" d="M0 423l420-60v18L0 436M569 358l251 22v12l-251-18"/>
+<path fill="#934736" d="M384 471l17-192 180-10 51 34 16 169Z"/>
+<path fill="url(#wall)" d="M363 470l20-190 16-33 14 29 30-2 11-23 10 22 47-2 9-23 11 21 30-2 14-29 13 34 20 198Z"/>
+<path fill="url(#trim)" d="M390 288h192v24H390z"/>
+<path fill="#a9513c" d="M423 470v-75q0-46 62-74 62 28 62 74v75"/>
+<path fill="#143f55" d="M435 470v-73q0-37 50-64 50 27 50 64v73"/>
+<path fill="#39728a" d="M457 470v-60q0-35 39-55 33 22 39 49v66"/>
+<path fill="#ffe4a0" d="M473 470v-48q0-25 27-42 27 17 27 42v48"/>
+<use href="#post" x="346" y="470"/><use href="#post" x="566" y="470"/>
+<use href="#post" transform="translate(230 478) scale(.56)"/><use href="#post" transform="translate(692 477) scale(.6)"/>
+<g fill="#743e35"><use href="#arch" x="312" y="456"/><use href="#arch" x="666" y="451"/></g>
+<use href="#palm" transform="translate(168 475) scale(.7)"/>
+<use href="#palm" transform="translate(777 483) scale(-1.36 1.36)"/>
+<path fill="#f7c984" d="M0 487q380-29 820-23v136H0"/>
+<path fill="#ffe9b3" d="M488 461q53 24-67 41T230 600h347q-145-42-35-81t-27-58Z"/>
+<path fill="#33879a" d="M0 531q113-129 175-85 24-51 72 8 92-19 157 36Q243 507 224 600H0M820 389q-42 0-68 51-39-31-72 10-52-13-108 27l248 79"/>
+<path fill="#125573" d="M0 560q100-96 181-67l-28-48 60 45-7-51 37 55q39-31 74-16l-42 31 84 4q-69 23-88 87H0m820-179q-67-14-100 52l-4-54-27 51-24-29 5 38-71 3q58 13 100 62l121 43"/>
+<path fill="#092f4f" d="M0 600q91-78 176-50l-25-33 67 32-2-43 23 40 48-25-32 42 69 37M820 600H492q36-60 120-43l-51-33 64 10-11-51 64 48q21-46 85-55l-21 29 78-27"/>
+</g>
+<use href="#bird" x="350" y="143"/><use href="#bird" transform="translate(395 115) scale(.75)"/><use href="#bird" transform="translate(423 158) scale(.55)"/>
+</svg>
