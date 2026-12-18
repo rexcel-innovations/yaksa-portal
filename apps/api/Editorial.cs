@@ -31,7 +31,7 @@ static class Editorial
             if(!await db.Members.AnyAsync(m=>m.AccountId==id&&!m.Alumni))return Results.Forbid();
             return await Feed(db,true);
         }).RequireAuthorization();
-        var editor=api.MapGroup("/content").RequireAuthorization(p=>p.RequireRole("Editor"));
+        var editor=api.MapGroup("/content").RequireAuthorization(p=>p.RequireRole(Roles.Editor));
         editor.MapGet("",async (PortalDb db)=>{
             var rows=await db.Publications.AsNoTracking().OrderByDescending(x=>x.Updated).ToListAsync();
             var history=await db.EditorialLogs.OrderByDescending(x=>x.At).ToListAsync();

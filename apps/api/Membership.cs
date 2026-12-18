@@ -61,7 +61,6 @@ record CaseEvent(Guid Id, string CaseId, string ActorId, string Action, string? 
     string? Reason, DateTime At);
 partial class PortalDb(DbContextOptions<PortalDb> options) : IdentityDbContext<Account>(options)
 {
-    public DbSet<Listing> Listings => Set<Listing>();
     public DbSet<MembershipCase> Cases => Set<MembershipCase>();
     public DbSet<Member> Members => Set<Member>();
     public DbSet<CaseEvent> History => Set<CaseEvent>();

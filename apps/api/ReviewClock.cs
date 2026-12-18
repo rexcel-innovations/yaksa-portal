@@ -38,8 +38,8 @@ static partial class Opportunities
                     item.Alert=item.Due<=now?2:1;
                     var office=Reviewer(item.Stage);
                     var recipients=await (from link in db.CurrentGrants(now)
-                        where link.Title==office||item.Alert==2&&link.Title=="President"||
-                            item.DelegateUntil>now&&link.Title=="AssistantSecretary" select link.AccountId).ToListAsync();
+                        where link.Title==office||item.Alert==2&&link.Title==Roles.President||
+                            item.DelegateUntil>now&&link.Title==Roles.AssistantSecretary select link.AccountId).ToListAsync();
                     foreach(var recipient in recipients.Append(item.Author).Distinct())
                         Log(db,"clock",recipient,id,item.Alert==2?"overdue":"reminder",item.Kind+" · "+office);
                 }

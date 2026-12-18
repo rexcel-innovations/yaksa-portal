@@ -8,29 +8,29 @@ static partial class Opportunities
     {
         var actor=Id(user);
         var assigned=Access.Scopes(user).Contains(programme);
-        if(user.IsInRole(Access.Reviewer)&&!assigned&&v.Action is not ("withdrawn" or "revoke"))return Results.Forbid();
+        if(user.IsInRole(Roles.Reviewer)&&!assigned&&v.Action is not ("withdrawn" or "revoke"))return Results.Forbid();
         var e=await db.Entries.SingleOrDefaultAsync(x=>x.ProgrammeId==programme&&x.Id==id);
         if(e==null)return Error("missing",404);
         var p=(await db.Programmes.FindAsync(programme))!;
         var r=p.Read();
         var a=await db.Awards.FindAsync(id);
-        if(e.UserId!=actor&&Role(user) is not (Accounts.Officer or "AcademicDirector" or "Committee" or "President")&&!assigned)return Results.Forbid();
+        if(e.UserId!=actor&&Role(user) is not (Roles.Officer or Roles.AcademicDirector or Roles.Committee or Roles.President)&&!assigned)return Results.Forbid();
         if(e.Version!=v.Version)return Error("stale",409);
         if(Blank(v.Reason))return Error("reason");
         var owner=e.UserId==actor;
         var selfService=owner&&v.Action is "withdrawn" or "revoke";
         if(!selfService&&owner)return Results.Forbid();
         var allowed=v.Action switch{
-            "withdrawn"=>(owner||user.IsInRole(Accounts.Officer))&&e.State is not ("withdrawn" or "unsuccessful")&&a?.State!="fulfilled",
-            "screened"=>user.IsInRole(Accounts.Officer)&&e.State=="submitted",
-            "assessed"=>(user.IsInRole("AcademicDirector")||assigned)&&e.State=="screened"&&v.Score is >=0 and <=100,
-            "shortlisted" or "waitlisted"=>user.IsInRole("Committee")&&e.State=="assessed",
-            "unsuccessful"=>user.IsInRole("Committee")&&e.State=="assessed"
-                ||(user.IsInRole("AcademicDirector")||assigned)&&e.State=="screened"
-                ||user.IsInRole(Accounts.Officer)&&e.State=="submitted",
-            "fulfilled"=>user.IsInRole(Accounts.Officer)&&a?.State=="pending",
-            "publish"=>user.IsInRole("President")&&a?.State=="fulfilled"&&e.Consent,
-            "revoke"=>(owner||user.IsInRole("President")||user.IsInRole(Accounts.Officer))&&e.Consent,
+            "withdrawn"=>(owner||user.IsInRole(Roles.Officer))&&e.State is not ("withdrawn" or "unsuccessful")&&a?.State!="fulfilled",
+            "screened"=>user.IsInRole(Roles.Officer)&&e.State=="submitted",
+            "assessed"=>(user.IsInRole(Roles.AcademicDirector)||assigned)&&e.State=="screened"&&v.Score is >=0 and <=100,
+            "shortlisted" or "waitlisted"=>user.IsInRole(Roles.Committee)&&e.State=="assessed",
+            "unsuccessful"=>user.IsInRole(Roles.Committee)&&e.State=="assessed"
+                ||(user.IsInRole(Roles.AcademicDirector)||assigned)&&e.State=="screened"
+                ||user.IsInRole(Roles.Officer)&&e.State=="submitted",
+            "fulfilled"=>user.IsInRole(Roles.Officer)&&a?.State=="pending",
+            "publish"=>user.IsInRole(Roles.President)&&a?.State=="fulfilled"&&e.Consent,
+            "revoke"=>(owner||user.IsInRole(Roles.President)||user.IsInRole(Roles.Officer))&&e.Consent,
             _=>false
         };
         if(!allowed)return Results.Forbid();
@@ -98,11 +98,11 @@ static partial class Opportunities
     static async Task<IResult> Dashboard(ClaimsPrincipal user,PortalDb db)
     {
         var me=Id(user);var role=Role(user);
-        var staff=role is Accounts.Officer or "AcademicDirector" or "Committee" or "President" or "Trustee";
+        var staff=role is Roles.Officer or Roles.AcademicDirector or Roles.Committee or Roles.President or Roles.Trustee;
         var member=await db.Members.SingleOrDefaultAsync(m=>m.AccountId==me);
         var bio=FromMember(member);
         var scopes=Access.Scopes(user);
-        var scoped=role==Access.Reviewer;
+        var scoped=role==Roles.Reviewer;
         var programmes=await db.Programmes.AsNoTracking().Where(x=>(x.State=="published"||x.Owner==me)&&(!scoped||scopes.Contains(x.Id))).ToArrayAsync();
         var saved=await db.Bookmarks.Where(b=>b.UserId==me).Select(b=>b.ProgrammeId).ToArrayAsync();
         var rows=await db.Entries.AsNoTracking().Where(e=>staff||e.UserId==me||scopes.Contains(e.ProgrammeId)).OrderBy(e=>e.Created).ToArrayAsync();
@@ -123,7 +123,7 @@ static partial class Opportunities
             notices=activity.Where(x=>x.Recipient==me).Select(x=>new{x.Subject,x.Action,x.Detail,x.At,x.Seen}),
             programmes=programmes.Select(p=>{
                 var r=p.Read();
-                var expose=role=="AcademicDirector"||p.Owner==me;
+                var expose=role==Roles.AcademicDirector||p.Owner==me;
                 var funded=funding.Where(x=>x.ProgrammeId==p.Id).ToArray();
                 return new{p.Id,p.State,p.Paused,own=p.Owner==me,count=counts.GetValueOrDefault(p.Id),
                     allocated=funded.Length,delivered=funded.Where(x=>x.State=="fulfilled").Sum(x=>x.Value),
@@ -133,8 +133,8 @@ static partial class Opportunities
                 var a=awards.GetValueOrDefault(e.Id);
                 return new{e.Id,e.ProgrammeId,e.Reference,e.Version,e.Created,e.State,e.Score,e.Consent,
                     own=e.UserId==me,offline=e.CreatedBy!=e.UserId,
-                    person=role=="Trustee"?null:JsonSerializer.Deserialize<Bio>(e.Person),
-                    answers=role=="Trustee"?null:JsonSerializer.Deserialize<string[]>(e.Responses),
+                    person=role==Roles.Trustee?null:JsonSerializer.Deserialize<Bio>(e.Person),
+                    answers=role==Roles.Trustee?null:JsonSerializer.Deserialize<string[]>(e.Responses),
                     award=a==null?null:new{a.State,a.Sponsor,a.Granted,a.Value,a.Published,evidence=staff?a.Evidence:null},
                     history=activity.Where(x=>x.Subject==e.Reference).Select(x=>new{x.Action,x.Detail,x.At,actor=staff?x.Actor:null})};
             })

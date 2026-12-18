@@ -25,7 +25,7 @@ static partial class Opportunities
         var payload=JsonSerializer.Serialize(slate);
         var r=p.Read();
         if(m.Action=="batch"){
-            if(role!="Committee"||rows.Any(e=>e.UserId==actor))return Results.Forbid();
+            if(role!=Roles.Committee||rows.Any(e=>e.UserId==actor))return Results.Forbid();
             if(item?.Stage=="president"||rows.Length<r.Intake&&Student.Today<=r.Closes||
                 rows.Any(e=>e.State is "submitted" or "screened" or "assessed"))return Error("pending",409);
             if(slate.Candidates.Length==0||slate.Candidates.Length+rows.Count(e=>e.State=="selected")>r.Places)return Error("capacity",409);
@@ -33,7 +33,7 @@ static partial class Opportunities
             db.Add(item);
             Step(db,config,item,actor,role,m.Action,m.Reason,"president");
         }else{
-            if(role!="President"||rows.Any(e=>e.UserId==actor))return Results.Forbid();
+            if(role!=Roles.President||rows.Any(e=>e.UserId==actor))return Results.Forbid();
             if(item?.Stage!="president"||m.Token!=item.Token)return Error("stale",409);
             var original=JsonSerializer.Deserialize<Slate>(item.Payload)!;
             var candidates=rows.Where(e=>original.Candidates.Contains(e.Id)).OrderBy(e=>e.ApplicantKey,StringComparer.Ordinal).ToArray();
@@ -77,12 +77,12 @@ static partial class Opportunities
             var rules=x.Kind=="programme"?JsonSerializer.Deserialize<Rules>(x.Payload):null;
             var slate=x.Kind=="shortlist"?JsonSerializer.Deserialize<Slate>(x.Payload):null;
             if(own&&x.Kind=="programme"&&role!=Office(rules!.Type))own=false;
-            if(own&&x.Kind=="shortlist"&&role!="Committee")own=false;
+            if(own&&x.Kind=="shortlist"&&role!=Roles.Committee)own=false;
             if(!own&&!(x.Kind switch{
-                "programme"=>x.Stage!="draft"&&(role is "President" or "SecretaryGeneral" or "FinancialSecretary"||
-                    role=="Trustee"&&Total(rules!)>x.Threshold||role=="AssistantSecretary"&&x.DelegateUntil>DateTime.UtcNow),
-                "shortlist"=>role=="President",
-                "interest"=>role is "AcademicDirector" or "WelfareOfficer" or "SportsDirector" or "SocialDirector" or "PublicRelations",
+                "programme"=>x.Stage!="draft"&&(role is Roles.President or Roles.SecretaryGeneral or Roles.FinancialSecretary||
+                    role==Roles.Trustee&&Total(rules!)>x.Threshold||role==Roles.AssistantSecretary&&x.DelegateUntil>DateTime.UtcNow),
+                "shortlist"=>role==Roles.President,
+                "interest"=>role is Roles.AcademicDirector or Roles.WelfareOfficer or Roles.SportsDirector or Roles.SocialDirector or Roles.PublicRelations,
                 _=>false}))continue;
             if(slate!=null)rules=JsonSerializer.Deserialize<Rules>(slate.Terms);
             result.Add(new{x.Subject,x.Kind,x.Revision,x.Stage,x.Token,x.Due,x.Release,x.DelegateUntil,x.Threshold,x.Alert,own,rules,

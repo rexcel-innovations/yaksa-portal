@@ -20,8 +20,9 @@ static class HttpChecks
         builder.Services.AddDbContext<PortalDb>(o=>o.UseNpgsql(connection));
         builder.Services.AddAccounts();
         await using var app=builder.Build();
+        await Seeder.RunAsync(app.Services);
         app.UseRouting();
-        await app.MapAccounts();
+        app.UsePortal();
         app.UseEndpoints(_=>{});
         var pipeline=((IApplicationBuilder)app).Build();
         var cookies=new Dictionary<string,string>();
@@ -74,7 +75,7 @@ static class HttpChecks
         await Call("logout",200,new{});
         await Call("login",200,new{login="08000000001",password=builder.Configuration["Demo:OfficerPassword"]});
         await Call("cases",200);
-        // A legacy Identity role must not revive a revoked grant, even after bootstrap.
+        // A legacy Identity role must not revive a revoked grant, even after seeding again.
         var officerCookies=cookies;
         cookies=new Dictionary<string,string>();
         await Call("login",200,new{login="08000000015",password=builder.Configuration["Demo:OfficerPassword"]});
@@ -83,7 +84,17 @@ static class HttpChecks
         await Call("access",200,new{kind="revoke",id=grant.GetProperty("id").GetGuid(),reference="Demo handover"});
         cookies=officerCookies;
         await Call("cases",403);
-        await Access.Bootstrap(app);
+        async Task<string> Counts()
+        {
+            await using var scope=app.Services.CreateAsyncScope();
+            var db=scope.ServiceProvider.GetRequiredService<PortalDb>();
+            return string.Join("/",await db.Programmes.CountAsync(),await db.Users.CountAsync(),await db.Mandates.CountAsync(),
+                await db.Cases.CountAsync(),await db.Members.CountAsync(),await db.Reviews.CountAsync(),await db.AuditRecords.CountAsync());
+        }
+        var before=await Counts();
+        await Seeder.RunAsync(app.Services);
+        if(await Counts()!=before)throw new Exception("Seeding again must add nothing");
+        Console.WriteLine("OK seeding again adds nothing");
         await Call("cases",403);
         await Call("admin",403);
         if(!(await Call("session",200)).GetProperty("signedIn").GetBoolean())throw new Exception("Personal access should survive revocation");

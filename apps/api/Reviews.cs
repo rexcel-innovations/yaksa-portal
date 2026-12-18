@@ -13,8 +13,7 @@ static class Reviews
         api.MapGet("/session",Session);
         api.MapGet("/verify/{token:guid}",Verify);
         api.MapPost("/application",Submit).RequireAuthorization();
-        Editorial.Map(api);
-        var staff=api.MapGroup("/cases").RequireAuthorization(p=>p.RequireRole(Accounts.Officer));
+        var staff=api.MapGroup("/cases").RequireAuthorization(p=>p.RequireRole(Roles.Officer));
         staff.MapGet("",Queue);
         staff.MapGet("/{id}",Inspect);
         staff.MapPost("/{id}",Decide);
@@ -27,7 +26,7 @@ static class Reviews
         var item=await db.Cases.FindAsync(id);
         var member=await db.Members.SingleOrDefaultAsync(m=>m.AccountId==id);
         var approved=member==null?null:JsonSerializer.Deserialize<Student>(member.ApprovedProfile);
-        return Results.Ok(new{signedIn=true,role=Opportunities.Role(user),account.PhoneNumber,account.Email,officer=user.IsInRole(Accounts.Officer),
+        return Results.Ok(new{signedIn=true,role=Opportunities.Role(user),account.PhoneNumber,account.Email,officer=user.IsInRole(Roles.Officer),
             application=item==null?null:new{item.State,item.Version,item.Reason,profile=item.Read()},
             card=member==null?null:new{member.Number,member.Issued,member.Token,member.Alumni,
                 member.ReviewDue,approved!.Name,approved.School,approved.Photo}});

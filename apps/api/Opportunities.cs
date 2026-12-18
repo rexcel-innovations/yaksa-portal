@@ -9,16 +9,8 @@ record Connection(Guid Mentor,string Topic);
 record Reply(bool Accept,string Message);
 static partial class Opportunities
 {
-    public static readonly Dictionary<string,string> Staff=new(){
-        ["+2348000000001"]=Accounts.Officer,["+2348000000002"]=Accounts.Officer,
-        ["+2348000000003"]="AcademicDirector",["+2348000000004"]="Committee",
-        ["+2348000000005"]="President",["+2348000000006"]="Trustee",
-        ["+2348000000007"]="SecretaryGeneral",["+2348000000008"]="FinancialSecretary",
-        ["+2348000000009"]="AssistantSecretary",["+2348000000010"]="WelfareOfficer",
-        ["+2348000000011"]="SportsDirector",["+2348000000012"]="SocialDirector",
-        ["+2348000000013"]="PublicRelations",["+2348000000014"]="Editor",["+2348000000015"]=Access.Admin};
     static string Id(ClaimsPrincipal u)=>u.FindFirstValue(ClaimTypes.NameIdentifier)!;
-    internal static string Role(ClaimsPrincipal u)=>Staff.Values.Append(Access.Reviewer).FirstOrDefault(u.IsInRole)??"";
+    internal static string Role(ClaimsPrincipal u)=>Roles.Staff.Append(Roles.Reviewer).FirstOrDefault(u.IsInRole)??"";
     static IResult Error(string error,int status=400)=>Results.Json(new{error},statusCode:status);
     static bool Blank(string? s,int max=300)=>string.IsNullOrWhiteSpace(s)||s.Length>max;
     static void Log(PortalDb db,string actor,string? recipient,string subject,string action,string detail="",bool hidden=false)
@@ -122,7 +114,7 @@ static partial class Opportunities
         var r=p.Read();
         var actor=Id(user);
         var offline=input.OfflinePhone!=null;
-        if(offline&&(!user.IsInRole(Accounts.Officer)||!input.Attested))return Results.Forbid();
+        if(offline&&(!user.IsInRole(Roles.Officer)||!input.Attested))return Results.Forbid();
         var phone=offline?Accounts.Phone(input.OfflinePhone):user.Identity?.Name;
         if(phone==null)return Error("phone");
         var account=await db.Users.SingleOrDefaultAsync(a=>a.UserName==phone);

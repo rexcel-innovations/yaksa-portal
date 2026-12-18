@@ -17,7 +17,9 @@ for(const ha of [false,true]){
     test(JSON.stringify({ha,directory}),async()=>{
       global.fetch = async url => {
         assert.ok(url.endsWith(ha?"lang=ha":"lang=en"));
-        return Response.json([{title:"Example grant",slug:"scholarship",category:"Test",description:"Example",closes:"2099-02-12"}]);
+        return Response.json([{title:"Example grant",slug:"scholarship",category:"scholarship",type:"scholarship",
+          provider:"Example fund",level:"undergraduate",route:"external",members:false,description:"Example",
+          benefit:"Example benefit",criteria:"Example criteria",closes:"2099-02-12",closed:false}]);
       };
       const page = renderToStaticMarkup(await Site({ha,directory}));
       assert.ok(page.includes("Example grant"));

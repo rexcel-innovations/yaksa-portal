@@ -16,27 +16,27 @@ static partial class Opportunities
         var now=DateTime.UtcNow;
         var tasks=new List<Work>();
         var scopes=Access.Scopes(user);
-        var scoped=role==Access.Reviewer;
+        var scoped=role==Roles.Reviewer;
         var published=await db.Programmes.AsNoTracking().Where(p=>p.State=="published"&&(!scoped||scopes.Contains(p.Id))).ToListAsync();
         var counts=await db.Entries.Where(e=>!scoped||scopes.Contains(e.ProgrammeId)).GroupBy(e=>e.ProgrammeId).Select(g=>new{g.Key,N=g.Count()}).ToDictionaryAsync(x=>x.Key,x=>x.N);
         var open=published.Count(p=>{
             var r=p.Read();
             return !p.Paused&&!(r.Opens>Student.Today)&&r.Closes>=Student.Today&&counts.GetValueOrDefault(p.Id)<r.Intake;
         });
-        if(role==Accounts.Officer){
+        if(role==Roles.Officer){
             var waiting=await db.Cases.CountAsync(c=>c.State=="submitted"&&c.Id!=id);
             if(waiting>0)tasks.Add(new("membership","membership",waiting));
         }
-        if(role=="Editor"){
+        if(role==Roles.Editor){
             var drafts=await db.Publications.CountAsync(x=>x.Live!=x.Draft&&
                 db.EditorialLogs.Any(a=>a.PublicationId==x.Id&&a.Version==x.Version&&a.Action=="save"));
             if(drafts>0)tasks.Add(new("content","content",drafts));
         }
-        var stage=role switch{Access.Reviewer=>"screened",Accounts.Officer=>"submitted","AcademicDirector"=>"screened","Committee"=>"assessed",_=>null};
+        var stage=role switch{Roles.Reviewer=>"screened",Roles.Officer=>"submitted",Roles.AcademicDirector=>"screened",Roles.Committee=>"assessed",_=>null};
         if(stage!=null){
-            var entries=await db.Entries.Where(e=>e.UserId!=id&&(role!=Access.Reviewer||scopes.Contains(e.ProgrammeId))).Select(e=>new{e.Id,e.State,e.ProgrammeId}).ToListAsync();
-            var pending=role==Accounts.Officer?await db.Awards.Where(a=>a.State=="pending").Select(a=>a.Id).ToListAsync():new List<Guid>();
-            var batches=role=="Committee"?await db.Reviews.Where(x=>x.Kind=="shortlist"&&x.Stage=="president").Select(x=>x.Subject).ToListAsync():new List<string>();
+            var entries=await db.Entries.Where(e=>e.UserId!=id&&(role!=Roles.Reviewer||scopes.Contains(e.ProgrammeId))).Select(e=>new{e.Id,e.State,e.ProgrammeId}).ToListAsync();
+            var pending=role==Roles.Officer?await db.Awards.Where(a=>a.State=="pending").Select(a=>a.Id).ToListAsync():new List<Guid>();
+            var batches=role==Roles.Committee?await db.Reviews.Where(x=>x.Kind=="shortlist"&&x.Stage=="president").Select(x=>x.Subject).ToListAsync():new List<string>();
             foreach(var p in published){
                 var group=entries.Where(e=>e.ProgrammeId==p.Id).ToArray();
                 var r=p.Read();
@@ -44,15 +44,15 @@ static partial class Opportunities
                 if(n>0)tasks.Add(new(stage,"review",n,r.Title,p.Id,Stage:stage));
                 var delivery=group.Count(e=>pending.Contains(e.Id));
                 if(delivery>0)tasks.Add(new("delivery","awards",delivery,r.Title,p.Id,Stage:"pending"));
-                if(role=="Committee"&&!p.Paused&&!batches.Contains(p.Id)&&(r.Closes<Student.Today||group.Length>=r.Intake)&&
+                if(role==Roles.Committee&&!p.Paused&&!batches.Contains(p.Id)&&(r.Closes<Student.Today||group.Length>=r.Intake)&&
                     group.All(e=>e.State is not ("submitted" or "screened" or "assessed"))&&
                     group.Any(e=>e.State is "shortlisted" or "waitlisted")&&group.Count(e=>e.State=="selected")<r.Places)
                     tasks.Add(new("batch","governance",1,r.Title,p.Id));
             }
         }
         var reviews=await db.Reviews.AsNoTracking().Where(x=>x.Kind!="interest"&&
-            (x.Author==id||x.Stage=="secretary"&&(role=="SecretaryGeneral"||role=="AssistantSecretary"&&x.DelegateUntil>now)||
-            x.Stage=="finance"&&role=="FinancialSecretary"||x.Stage=="president"&&role=="President"||x.Stage=="board"&&role=="Trustee"))
+            (x.Author==id||x.Stage=="secretary"&&(role==Roles.SecretaryGeneral||role==Roles.AssistantSecretary&&x.DelegateUntil>now)||
+            x.Stage=="finance"&&role==Roles.FinancialSecretary||x.Stage=="president"&&role==Roles.President||x.Stage=="board"&&role==Roles.Trustee))
             .OrderByDescending(x=>x.Revision).ToListAsync();
         foreach(var x in reviews.DistinctBy(x=>(x.Subject,x.Kind))){
             if(x.Author==id&&x.Kind=="programme"&&role!=Office(JsonSerializer.Deserialize<Rules>(x.Payload)!.Type))continue;
