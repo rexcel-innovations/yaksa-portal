@@ -27,7 +27,7 @@ Status values:
 | Backend checks, `tests/MembershipChecks` | A fresh PostgreSQL database for each run, dropped afterwards. Calls handlers directly and runs the HTTP pipeline in process. |
 | Programme checks, `tests/programmes.mjs` | A running Development stack, over HTTP |
 | Acceptance checks, `tests/acceptance.mjs` | A running Development stack, over HTTP. Shares `tests/client.mjs` with the programme checks. |
-| Browser journeys, `apps/web/tests/*.spec.ts` | A running stack at 360, 768 and 1440 px |
+| Browser journeys, `apps/web/tests/*.spec.ts` | A running stack. `acceptance.spec.ts` runs at 360 and 1440 px, the older specs also at 768 px. |
 | Render tests, `apps/web/tests/render.cjs` | Server render with a mocked API |
 
 ## Results
@@ -37,23 +37,24 @@ Status values:
 | 5b9b435 (baseline) | 18 Dec 2026 | 33 OK, in-memory store | 10/10 | None yet | 6/6 | 20/20 | 0 warnings |
 | 67570c4 | 18 Dec 2026 | 51 OK, PostgreSQL | 10/10 | None yet | 6/6 | 20/20 | 0 warnings |
 | b8806d4 | 18 Dec 2026 | Not rerun | 10/10 | 8/8 | Not rerun | Not rerun | Not rerun |
+| 1e272a6 | 18 Dec 2026 | Not rerun | Not rerun | Not rerun | 16/16 | 20/20 | Web image built |
 
-Commit b8806d4 changed only the HTTP test scripts, so the other suites were not rerun. Both HTTP suites passed twice in a row on the same stack.
+Commit b8806d4 changed only the HTTP test scripts, so the other suites were not rerun. Both HTTP suites passed twice in a row on the same stack. Commit 1e272a6 changed one web component and added a browser spec, so the API suites were not rerun.
 
 ## Cases
 
-All rows refer to commit b8806d4 and the environment above.
+All rows refer to commit 1e272a6 and the environment above.
 
 | Test | Status | Gaps closed by |
 | --- | --- | --- |
-| T01 | Partial | Task 7 (browser) |
-| T02 | Not started | Task 9 (manual) |
-| T03 | Partial | Task 7 (browser) |
-| T04 | Partial | Task 7 (browser) |
+| T01 | Covered | Final run |
+| T02 | Partial | Task 9 (manual) |
+| T03 | Covered | Final run |
+| T04 | Covered | Final run |
 | T05 | Covered | Final run |
 | T06 | Covered | Final run |
 | T07 | Covered | Final run |
-| T08 | Partial | Task 7 (browser) |
+| T08 | Covered | Final run |
 | T09 | Covered | Final run |
 | T10 | Covered | Final run |
 | T11 | Covered | Final run |
@@ -65,27 +66,27 @@ Task numbers refer to the [Milestone 6 plan](superpowers/plans/2026-12-18-milest
 
 ### T01 Language and home page
 
-- **Automated.** `home.spec.ts` at 360, 768 and 1440 px: English loads first. A listing is visible. Hausa stays selected after a reload. The page never scrolls sideways. The Hausa discovery link opens `/opportunities?lang=ha`. `render.cjs`: the home page has one main heading and no "Zumunta" text in either language.
+- **Automated.** `home.spec.ts` at 360, 768 and 1440 px: English loads first. A listing is visible. Hausa stays selected after a reload. The page never scrolls sideways. The Hausa discovery link opens `/opportunities?lang=ha`. `render.cjs`: the home page has one main heading and no "Zumunta" text in either language. `acceptance.spec.ts` at 360 and 1440 px: a fresh session shows the crest, the association name, the motto and the discovery action, which links to the directory. Sections follow the documented order: hero, about, programmes, opportunities, news and events, membership, footer. No link or text mentions Zumunta. Hausa survives a refresh on the home page, on a filtered directory (the filter stays) and on the sign-in page (the return path stays).
 - **Manual.** None yet.
-- **Gaps.** The crest and the full home sequence are not checked. There is no browser check for a Zumunta link. Language and route are not checked after a refresh on a page other than home.
+- **Gaps.** None. Confirm in the final run. Empty sections such as statistics and leadership are folded together for the demo, as `docs/JOURNEYS.md` allows.
 
 ### T02 Keyboard, zoom and contrast
 
-- **Automated.** Home and approvals pages do not scroll sideways at 360 px. The Hausa discovery action opens the directory.
+- **Automated.** `acceptance.spec.ts` at 360 and 1440 px: eight public and sign-in pages, in both languages, never scroll sideways and have a label on every form field. The keyboard reaches the discovery action, which shows a focus ring, and Enter opens the directory. The older specs check the approvals page and the Hausa discovery action.
 - **Manual.** None yet.
-- **Gaps.** Keyboard order, visible focus, 200% zoom, contrast, labels and long Hausa text. These need the manual checklist.
+- **Gaps.** 200% zoom, contrast, reading order, the full keyboard order and long Hausa text. These need the manual checklist.
 
 ### T03 Search and listing rules
 
-- **Automated.** `render.cjs`: provider query, level and type combine; a mismatch gives zero results; `status=all` shows closed listings; the filters write to the URL. Backend checks: the public listing excludes the seeded draft and withdrawn programmes and includes the closed past grant. `acceptance.mjs` over HTTP: the seeded draft and withdrawn programmes are absent and their pages return 404. The closed past grant appears with `status=all`. A provider query, level and type combine to one result, and the same query gives the same result again. An unknown provider gives none. Open results sort by closing date.
+- **Automated.** `render.cjs`: provider query, level and type combine; a mismatch gives zero results; `status=all` shows closed listings; the filters write to the URL. Backend checks: the public listing excludes the seeded draft and withdrawn programmes and includes the closed past grant. `acceptance.mjs` over HTTP: the seeded draft and withdrawn programmes are absent and their pages return 404. The closed past grant appears with `status=all`. A provider query, level and type combine to one result, and the same query gives the same result again. An unknown provider gives none. Open results sort by closing date. `acceptance.spec.ts`: a search by provider, type and level gives one result. Reopening the URL and returning from the detail page keep the filters and the result. A zero-result search shows a message, and Clear filters restores the full list. Deadlines run soonest first. The withdrawn programme and the draft never appear.
 - **Manual.** None yet.
-- **Gaps.** No browser test reopens a filtered URL or clears a zero-result search.
+- **Gaps.** None. Confirm in the final run.
 
 ### T04 Provider links
 
-- **Automated.** `programmes.mjs`: an alumni-only external link is absent from a non-member's hub and from the public API. An eligible alumna gets the link. A member who is not an alumna is refused. `render.cjs`: only an open, public, external listing offers a provider link. `acceptance.mjs`: guests get the link for an open, unrestricted external listing. A member-only link is absent from the public listing, its listing page and a non-member's hub. A non-member is refused and a member gets the link. The external application returns no receipt and stores no entry.
+- **Automated.** `programmes.mjs`: an alumni-only external link is absent from a non-member's hub and from the public API. An eligible alumna gets the link. A member who is not an alumna is refused. `render.cjs`: only an open, public, external listing offers a provider link. `acceptance.mjs`: guests get the link for an open, unrestricted external listing. A member-only link is absent from the public listing, its listing page and a non-member's hub. A non-member is refused and a member gets the link. The external application returns no receipt and stores no entry. `acceptance.spec.ts`: a guest follows the scholarship's provider link to the simulated provider page, which names the provider, says nothing was sent and shows no receipt. Member-only pages show no provider link, and their provider pages return 404.
 - **Manual.** None yet.
-- **Gaps.** No guest follows a provider link in a browser.
+- **Gaps.** None. Confirm in the final run.
 
 ### T05 Registration and correction
 
@@ -107,9 +108,9 @@ Task numbers refer to the [Milestone 6 plan](superpowers/plans/2026-12-18-milest
 
 ### T08 Hosted applications
 
-- **Automated.** `programmes.mjs`: two submissions at once return the same reference. An officer's assisted entry gives the applicant the same reference. A student at the wrong level is refused. The intake cap returns 409. When two students race for the last place, one gets it and one gets "full". The internship refuses a non-member, but it is also limited to undergraduates, so this does not isolate the member rule. `acceptance.mjs` does: a hosted form open to any level but limited to members refuses a non-member and an alumna and gives a member a receipt.
+- **Automated.** `programmes.mjs`: two submissions at once return the same reference. An officer's assisted entry gives the applicant the same reference. A student at the wrong level is refused. The intake cap returns 409. When two students race for the last place, one gets it and one gets "full". The internship refuses a non-member, but it is also limited to undergraduates, so this does not isolate the member rule. `acceptance.mjs` does: a hosted form open to any level but limited to members refuses a non-member and an alumna and gives a member a receipt. `acceptance.spec.ts`: a guest opens a hosted form, is sent to sign in and returns to the same form. They submit and get a receipt. Reopening the form shows the same receipt and no submit button. The same account is refused on a member-only form with a clear message.
 - **Manual.** None yet.
-- **Gaps.** No browser test where a guest opens a hosted form, signs in and returns.
+- **Gaps.** None. Confirm in the final run.
 
 ### T09 Closing time and withdrawal
 
@@ -146,6 +147,14 @@ Task numbers refer to the [Milestone 6 plan](superpowers/plans/2026-12-18-milest
 - **Automated.** None yet.
 - **Manual.** None yet.
 - **Gaps.** Back up, restore into a separate `yaksa_restore` database, and compare row counts, receipt references and member numbers. Rebuild a clean environment. Repeat the core journeys at 360 and 1440 px.
+
+## Defects found during Milestone 6
+
+| Defect | Fixed in |
+| --- | --- |
+| A refused write under `/hub` could still save tracked changes when the handler returned Forbid or Challenge. | 5a99cca |
+| A hosted programme could store a provider link that was never shown. | 5a99cca |
+| Switching the sign-in page to Hausa dropped the return path, so a refresh lost the destination. | 1e272a6 |
 
 ## Stakeholder sessions
 
