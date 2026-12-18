@@ -40,6 +40,7 @@ Checks, from the repository root:
 dotnet build apps/api
 YAKSA_TEST_DB="Host=127.0.0.1;Port=55432;Username=yaksa;Password=..." dotnet run --project tests/MembershipChecks   # creates and drops its own database; local hosts only
 YAKSA_TEST_URL=http://127.0.0.1:3107 DEMO_OFFICER_PASSWORD=... node tests/programmes.mjs   # needs a running disposable Development stack
+YAKSA_TEST_URL=http://127.0.0.1:3107 DEMO_OFFICER_PASSWORD=... node tests/acceptance.mjs   # acceptance cases T03–T13 over HTTP, same stack
 ```
 
 In `apps/web`:

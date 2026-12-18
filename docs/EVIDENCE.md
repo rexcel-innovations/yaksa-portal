@@ -26,35 +26,39 @@ Status values:
 | --- | --- |
 | Backend checks, `tests/MembershipChecks` | A fresh PostgreSQL database for each run, dropped afterwards. Calls handlers directly and runs the HTTP pipeline in process. |
 | Programme checks, `tests/programmes.mjs` | A running Development stack, over HTTP |
+| Acceptance checks, `tests/acceptance.mjs` | A running Development stack, over HTTP. Shares `tests/client.mjs` with the programme checks. |
 | Browser journeys, `apps/web/tests/*.spec.ts` | A running stack at 360, 768 and 1440 px |
 | Render tests, `apps/web/tests/render.cjs` | Server render with a mocked API |
 
 ## Results
 
-| Commit | Date | Backend checks | Programme checks | Browser journeys | Render tests | Release build |
-| --- | --- | --- | --- | --- | --- | --- |
-| 5b9b435 (baseline) | 18 Dec 2026 | 33 OK, in-memory store | 10/10 | 6/6 | 20/20 | 0 warnings |
-| 67570c4 | 18 Dec 2026 | 51 OK, PostgreSQL | 10/10 | 6/6 | 20/20 | 0 warnings |
+| Commit | Date | Backend checks | Programme checks | Acceptance checks | Browser journeys | Render tests | Release build |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 5b9b435 (baseline) | 18 Dec 2026 | 33 OK, in-memory store | 10/10 | None yet | 6/6 | 20/20 | 0 warnings |
+| 67570c4 | 18 Dec 2026 | 51 OK, PostgreSQL | 10/10 | None yet | 6/6 | 20/20 | 0 warnings |
+| b8806d4 | 18 Dec 2026 | Not rerun | 10/10 | 8/8 | Not rerun | Not rerun | Not rerun |
+
+Commit b8806d4 changed only the HTTP test scripts, so the other suites were not rerun. Both HTTP suites passed twice in a row on the same stack.
 
 ## Cases
 
-All rows refer to commit 67570c4 and the environment above.
+All rows refer to commit b8806d4 and the environment above.
 
 | Test | Status | Gaps closed by |
 | --- | --- | --- |
 | T01 | Partial | Task 7 (browser) |
 | T02 | Not started | Task 9 (manual) |
-| T03 | Partial | Tasks 6 and 7 |
-| T04 | Partial | Tasks 6 and 7 |
-| T05 | Partial | Task 6 |
-| T06 | Partial | Task 6 |
-| T07 | Partial | Task 6 |
-| T08 | Partial | Tasks 6 and 7 |
-| T09 | Partial | Task 6 |
+| T03 | Partial | Task 7 (browser) |
+| T04 | Partial | Task 7 (browser) |
+| T05 | Covered | Final run |
+| T06 | Covered | Final run |
+| T07 | Covered | Final run |
+| T08 | Partial | Task 7 (browser) |
+| T09 | Covered | Final run |
 | T10 | Covered | Final run |
-| T11 | Partial | Task 6 |
-| T12 | Partial | Task 6 |
-| T13 | Partial | Task 6 |
+| T11 | Covered | Final run |
+| T12 | Covered | Final run |
+| T13 | Covered | Final run |
 | T14 | Not started | Task 8 |
 
 Task numbers refer to the [Milestone 6 plan](superpowers/plans/2026-12-18-milestone-6-review.md).
@@ -73,45 +77,45 @@ Task numbers refer to the [Milestone 6 plan](superpowers/plans/2026-12-18-milest
 
 ### T03 Search and listing rules
 
-- **Automated.** `render.cjs`: provider query, level and type combine; a mismatch gives zero results; `status=all` shows closed listings; the filters write to the URL. Backend checks: the public listing excludes the seeded draft and withdrawn programmes and includes the closed past grant.
+- **Automated.** `render.cjs`: provider query, level and type combine; a mismatch gives zero results; `status=all` shows closed listings; the filters write to the URL. Backend checks: the public listing excludes the seeded draft and withdrawn programmes and includes the closed past grant. `acceptance.mjs` over HTTP: the seeded draft and withdrawn programmes are absent and their pages return 404. The closed past grant appears with `status=all`. A provider query, level and type combine to one result, and the same query gives the same result again. An unknown provider gives none. Open results sort by closing date.
 - **Manual.** None yet.
-- **Gaps.** No test reopens a filtered URL in a browser or clears a zero-result search. The API sorts open listings by closing date (`apps/api/Discovery.cs:25`), but no test checks it. Draft and withdrawn programmes are not checked over HTTP.
+- **Gaps.** No browser test reopens a filtered URL or clears a zero-result search.
 
 ### T04 Provider links
 
-- **Automated.** `programmes.mjs`: an alumni-only external link is absent from a non-member's hub and from the public API. An eligible alumna gets the link. A member who is not an alumna is refused. `render.cjs`: only an open, public, external listing offers a provider link.
+- **Automated.** `programmes.mjs`: an alumni-only external link is absent from a non-member's hub and from the public API. An eligible alumna gets the link. A member who is not an alumna is refused. `render.cjs`: only an open, public, external listing offers a provider link. `acceptance.mjs`: guests get the link for an open, unrestricted external listing. A member-only link is absent from the public listing, its listing page and a non-member's hub. A non-member is refused and a member gets the link. The external application returns no receipt and stores no entry.
 - **Manual.** None yet.
-- **Gaps.** No guest follows a provider link in a browser. No test shows that an external application stores nothing. No test covers a member-only external link.
+- **Gaps.** No guest follows a provider link in a browser.
 
 ### T05 Registration and correction
 
-- **Automated.** Backend checks: an application needs no upload or fee. An officer requests a correction and the student resubmits to the same case. A minor needs a guardian and the enrolment declaration is required. Registration, sign-in and password recovery work over HTTP. Seeded student 08000000021 sees the correction reason.
+- **Automated.** Backend checks: an application needs no upload or fee. An officer requests a correction and the student resubmits to the same case. A minor needs a guardian and the enrolment declaration is required. Registration, sign-in and password recovery work over HTTP. Seeded student 08000000021 sees the correction reason. `acceptance.mjs` over HTTP: a new account applies, sees the correction reason and resubmits. The officer sees one case with the history submitted, changes, submitted. No response field mentions a fee, payment or bill.
 - **Manual.** None yet.
-- **Gaps.** No HTTP journey checks one case with its full history. No response is checked for a fee or billing field.
+- **Gaps.** None. Confirm in the final run.
 
 ### T06 Concurrent decisions
 
-- **Automated.** Backend checks on PostgreSQL: two officers approve at once in separate sessions. One gets 200 and one gets 409. There is one member number, one approval history row and one successful approval audit entry. When two officers decide differently from the same read, the database rejects the second decision and leaves no trace.
+- **Automated.** Backend checks on PostgreSQL: two officers approve at once in separate sessions. One gets 200 and one gets 409. There is one member number, one approval history row and one successful approval audit entry. When two officers decide differently from the same read, the database rejects the second decision and leaves no trace. `acceptance.mjs` repeats both over HTTP with two signed-in officers. The race gives one 200, one 409, one member number, one approval history row, one successful approval audit entry and an audited 409. With conflicting decisions, one wins and the case history holds one decision.
 - **Manual.** None yet.
-- **Gaps.** The same race through HTTP with two signed-in officers.
+- **Gaps.** None. Confirm in the final run.
 
 ### T07 Decline reasons and notices
 
-- **Automated.** A newly registered user gets 403 for cases and notices. The seeded alumna and non-members get 403 for notices. The Editor gets 403 for cases.
+- **Automated.** A newly registered user gets 403 for cases and notices. The seeded alumna and non-members get 403 for notices. The Editor gets 403 for cases. `acceptance.mjs`: an officer declines a case with a reason. The owner and the officer can read it. Another student, the Editor and the Access Administrator get 403 on `cases/{id}`. The declined user and a pending applicant get 403 for notices. An active member gets notices.
 - **Manual.** None yet.
-- **Gaps.** No test declines a case with a reason. No test shows that only the owner reads it, that other users and the Editor get 403 on `cases/{id}`, or that pending and declined users get 403 on notices.
+- **Gaps.** None. Confirm in the final run.
 
 ### T08 Hosted applications
 
-- **Automated.** `programmes.mjs`: two submissions at once return the same reference. An officer's assisted entry gives the applicant the same reference. A student at the wrong level is refused. The intake cap returns 409. When two students race for the last place, one gets it and one gets "full". The internship refuses a non-member, but it is also limited to undergraduates, so this does not isolate the member rule.
+- **Automated.** `programmes.mjs`: two submissions at once return the same reference. An officer's assisted entry gives the applicant the same reference. A student at the wrong level is refused. The intake cap returns 409. When two students race for the last place, one gets it and one gets "full". The internship refuses a non-member, but it is also limited to undergraduates, so this does not isolate the member rule. `acceptance.mjs` does: a hosted form open to any level but limited to members refuses a non-member and an alumna and gives a member a receipt.
 - **Manual.** None yet.
-- **Gaps.** No browser test where a guest opens a hosted form, signs in and returns. No check isolates the member-only rule.
+- **Gaps.** No browser test where a guest opens a hosted form, signs in and returns.
 
 ### T09 Closing time and withdrawal
 
-- **Automated.** Backend checks with a test clock, using a separate account for each attempt: 22:59:59Z is accepted, while 23:00:00Z and 23:00:01Z are refused as closed. A repeat after closing returns the original receipt. `render.cjs`: the closing day lasts until 23:59 in Kano. `programmes.mjs`: after withdrawal a new submission gets 409.
+- **Automated.** Backend checks with a test clock, using a separate account for each attempt: 22:59:59Z is accepted, while 23:00:00Z and 23:00:01Z are refused as closed. A repeat after closing returns the original receipt. `render.cjs`: the closing day lasts until 23:59 in Kano. `programmes.mjs`: after withdrawal a new submission gets 409. `acceptance.mjs`: after withdrawal the programme leaves the public listing and a new applicant gets 409. The earlier applicant gets the same receipt again, and their hub keeps the entry and a withdrawal notice.
 - **Manual.** None yet.
-- **Gaps.** No test shows that an earlier receipt survives withdrawal.
+- **Gaps.** None. Confirm in the final run.
 
 ### T10 Alumni transition
 
@@ -121,21 +125,21 @@ Task numbers refer to the [Milestone 6 plan](superpowers/plans/2026-12-18-milest
 
 ### T11 Publication and editorial content
 
-- **Automated.** Backend checks: the programme rules refuse a hosted form with a provider link, an `http:` link and a `javascript:` link. `programmes.mjs`: Academy copy needs verification before it is published. A pending edit leaves the published copy unchanged. Withdrawal removes it. An event needs a date and venue. A member notice is hidden from guests and non-members, shown to members, and removed when withdrawn.
+- **Automated.** Backend checks: the programme rules refuse a hosted form with a provider link, an `http:` link and a `javascript:` link. `programmes.mjs`: Academy copy needs verification before it is published. A pending edit leaves the published copy unchanged. Withdrawal removes it. An event needs a date and venue. A member notice is hidden from guests and non-members, shown to members, and removed when withdrawn. `acceptance.mjs`: saving the Academic Director's draft with blank criteria, an `http:` link or a `javascript:` link returns 400. The corrected draft goes through approval and appears in the public listing with the corrected criteria.
 - **Manual.** None yet.
-- **Gaps.** No HTTP test shows blank criteria or an unsafe link refused with 400. No test publishes the corrected proposal and finds it in the public listing.
+- **Gaps.** None. Confirm in the final run.
 
 ### T12 Assigned review
 
-- **Automated.** `programmes.mjs`: an assigned reviewer records a decision. A reviewer assigned elsewhere, a self-review, a stale decision and a revoked assignment are all refused. Other students cannot see the entry. The applicant gets a notice.
+- **Automated.** `programmes.mjs`: an assigned reviewer records a decision. A reviewer assigned elsewhere, a self-review, a stale decision and a revoked assignment are all refused. Other students cannot see the entry. The applicant gets a notice. After the assigned reviewer's decision, the applicant's dashboard shows it as a notice. Two other students' dashboards never mention the entry reference.
 - **Manual.** None yet.
-- **Gaps.** No explicit check that only the applicant sees the decision in their own dashboard.
+- **Gaps.** None. Confirm in the final run.
 
 ### T13 Access and audit
 
-- **Automated.** `programmes.mjs`: self-grant is refused. The Access Administrator and an assigned reviewer cannot read cases. An Editor grant revoked during a session blocks the next write. Future and expired grants give no access. Audit rows record actor, outcome and request ID. The audit excludes decision reasons and phone numbers. Backend checks: reseeding or an old Identity role never revives a revoked grant.
-- **Manual.** None yet.
-- **Gaps.** No check that applicant details and form answers are absent from the audit.
+- **Automated.** `programmes.mjs`: self-grant is refused. The Access Administrator and an assigned reviewer cannot read cases. An Editor grant revoked during a session blocks the next write. Future and expired grants give no access. Audit rows record actor, outcome and request ID. The audit excludes decision reasons and phone numbers. Backend checks: reseeding or an old Identity role never revives a revoked grant. `programmes.mjs`: an applicant's name and answer reach officers in the hub but match no audit row.
+- **Manual.** 18 Dec 2026: searched 105,625 lines of API container logs for the test names, answers and decline reasons. There was no match. EF Core writes SQL parameters as `?`.
+- **Gaps.** None. Confirm in the final run.
 
 ### T14 Restore and rebuild
 
