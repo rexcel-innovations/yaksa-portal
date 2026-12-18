@@ -48,7 +48,7 @@ static partial class Opportunities
             }else{
                 if(payload!=item.Payload)return Error("stale",409);
                 foreach(var e in candidates){
-                    if(db.Database.IsRelational())await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({e.ApplicantKey}, 5))");
+                    await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({e.ApplicantKey}, 5))");
                     if(r.Repeat=="allow")continue;
                     var since=r.Repeat=="never"?DateTime.MinValue:DateTime.UtcNow.AddMonths(-r.Months);
                     if(await (from a in db.Awards join prior in db.Entries on a.Id equals prior.Id

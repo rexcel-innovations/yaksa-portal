@@ -8,7 +8,6 @@ static class Reviews
 {
     static string Id(ClaimsPrincipal user) => user.FindFirstValue(ClaimTypes.NameIdentifier)!;
     static IResult Stale()=>Results.Conflict(new{error="stale"});
-    static readonly SemaphoreSlim DemoGate=new(1);
     public static void Map(RouteGroupBuilder api)
     {
         api.MapGet("/session",Session);
@@ -75,44 +74,40 @@ static class Reviews
     }
     public static async Task<IResult> Decide(string id,Decision request,ClaimsPrincipal user,PortalDb db)
     {
-        // The development store has no transaction support. PostgreSQL uses a
-        // conditional version update and an atomic SaveChanges transaction.
-        var demo=!db.Database.IsRelational();
-        if(demo)await DemoGate.WaitAsync();
-        try{
-            var actor=Id(user);
-            if(actor==id)return Results.Forbid();
-            var item=await db.Cases.SingleOrDefaultAsync(c=>c.Id==id);
-            if(item==null)return Results.NotFound();
-            if(item.Version!=request.Version)return Stale();
-            var action=request.Action;
-            if(action is not ("approved" or "changes" or "declined" or "alumni") ||
-               request.Reason?.Length>500 || action!="approved" && string.IsNullOrWhiteSpace(request.Reason))
-                return Results.BadRequest(new{error="reason"});
-            if(request.Method is not ("physical" or "document" or "attestation" or "hybrid"))
+        // A conditional version update and the unique member row make one SaveChanges
+        // transaction the only winner when officers decide at once.
+        var actor=Id(user);
+        if(actor==id)return Results.Forbid();
+        var item=await db.Cases.SingleOrDefaultAsync(c=>c.Id==id);
+        if(item==null)return Results.NotFound();
+        if(item.Version!=request.Version)return Stale();
+        var action=request.Action;
+        if(action is not ("approved" or "changes" or "declined" or "alumni") ||
+           request.Reason?.Length>500 || action!="approved" && string.IsNullOrWhiteSpace(request.Reason))
+            return Results.BadRequest(new{error="reason"});
+        if(request.Method is not ("physical" or "document" or "attestation" or "hybrid"))
+            return Results.BadRequest(new{error="method"});
+        var m=await db.Members.SingleOrDefaultAsync(x=>x.AccountId==id);
+        if(action=="alumni"){
+            if(m==null || m.Alumni || item.State!="approved")return Stale();
+            m.Alumni=true;
+        }else{
+            if(item.State!="submitted")return Stale();
+            var student=item.Read();
+            if(request.Method=="document" && string.IsNullOrEmpty(student.Evidence))
                 return Results.BadRequest(new{error="method"});
-            var m=await db.Members.SingleOrDefaultAsync(x=>x.AccountId==id);
-            if(action=="alumni"){
-                if(m==null || m.Alumni || item.State!="approved")return Stale();
-                m.Alumni=true;
-            }else{
-                if(item.State!="submitted")return Stale();
-                var student=item.Read();
-                if(request.Method=="document" && string.IsNullOrEmpty(student.Evidence))
-                    return Results.BadRequest(new{error="method"});
-                if(action=="approved"){
-                    if(m==null){
-                        m=new(){AccountId=id,Issued=DateTime.UtcNow};
-                        db.Members.Add(m);
-                    }
-                    m.ApprovedProfile=JsonSerializer.Serialize(student with{Evidence=null});
-                    m.ReviewDue=Student.Today.AddYears(1);
-                    m.Token=Guid.NewGuid();
+            if(action=="approved"){
+                if(m==null){
+                    m=new(){AccountId=id,Issued=DateTime.UtcNow};
+                    db.Members.Add(m);
                 }
-                if(m!=null && action=="declined")action="changes";
+                m.ApprovedProfile=JsonSerializer.Serialize(student with{Evidence=null});
+                m.ReviewDue=Student.Today.AddYears(1);
+                m.Token=Guid.NewGuid();
             }
-            return await Save(db,item,actor,action,request.Method,request.Reason);
-        }finally{if(demo)DemoGate.Release();}
+            if(m!=null && action=="declined")action="changes";
+        }
+        return await Save(db,item,actor,action,request.Method,request.Reason);
     }
     static async Task<IResult> Save(PortalDb db,MembershipCase item,string actor,string action,string? method,string? reason)
     {

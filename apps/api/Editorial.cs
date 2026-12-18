@@ -41,7 +41,7 @@ static class Editorial
                     x.Live==x.Draft?"published":"revised",
                 history=history.Where(a=>a.PublicationId==x.Id).Take(10)}));
         });
-        editor.MapPost("",Change);
+        editor.MapPost("",Save);
     }
     static async Task<IResult> Feed(PortalDb db,bool members)
     {
@@ -53,14 +53,6 @@ static class Editorial
         }));
     }
     static bool Missing(string? value)=>string.IsNullOrWhiteSpace(value);
-    static readonly SemaphoreSlim DemoGate=new(1);
-    static async Task<IResult> Change(Edit input,PortalDb db,ClaimsPrincipal user)
-    {
-        if(db.Database.IsRelational())return await Save(input,db,user);
-        await DemoGate.WaitAsync();
-        try{return await Save(input,db,user);}
-        finally{DemoGate.Release();}
-    }
     static async Task<IResult> Save(Edit input,PortalDb db,ClaimsPrincipal user)
     {
         var row=input.Id==null?null:await db.Publications.FindAsync(input.Id);

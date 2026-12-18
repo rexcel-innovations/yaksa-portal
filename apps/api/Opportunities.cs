@@ -21,7 +21,6 @@ static partial class Opportunities
     internal static string Role(ClaimsPrincipal u)=>Staff.Values.Append(Access.Reviewer).FirstOrDefault(u.IsInRole)??"";
     static IResult Error(string error,int status=400)=>Results.Json(new{error},statusCode:status);
     static bool Blank(string? s,int max=300)=>string.IsNullOrWhiteSpace(s)||s.Length>max;
-    static readonly SemaphoreSlim DemoGate=new(1);
     static void Log(PortalDb db,string actor,string? recipient,string subject,string action,string detail="",bool hidden=false)
         =>db.Activities.Add(new(Guid.NewGuid(),actor,recipient,subject,action,detail,DateTime.UtcNow){Private=hidden});
 
@@ -34,23 +33,18 @@ static partial class Opportunities
             var http=ctx.HttpContext;
             if(!HttpMethods.IsPost(http.Request.Method))return await next(ctx);
             var db=http.RequestServices.GetRequiredService<PortalDb>();
-            var relational=db.Database.IsRelational();
-            if(!relational)await DemoGate.WaitAsync();
             try{
-                await using var tx=relational?await db.Database.BeginTransactionAsync():null;
+                await using var tx=await db.Database.BeginTransactionAsync();
                 // Programme writes share a lock so intake and award counts are current.
-                if(relational){
-                    var key=http.Request.RouteValues["programme"]?.ToString()??Id(http.User);
-                    await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 4))");
-                }
+                var key=http.Request.RouteValues["programme"]?.ToString()??Id(http.User);
+                await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 4))");
                 var result=await next(ctx);
                 if(result is IStatusCodeHttpResult{StatusCode:>=400})return result;
                 await db.SaveChangesAsync();
-                if(tx!=null)await tx.CommitAsync();
+                await tx.CommitAsync();
                 return result;
             }catch(DbUpdateConcurrencyException){return Error("stale",409);}
             catch(DbUpdateException ex)when(ex.InnerException is Npgsql.PostgresException{SqlState:"23505"}){return Error("duplicate",409);}
-            finally{if(!relational)DemoGate.Release();}
         });
         g.MapGet("",Dashboard);
         g.MapPost("/{programme}/govern",Govern);
@@ -139,7 +133,7 @@ static partial class Opportunities
         if(offline&&r.Route!="hosted")return Error("external");
         if(r.Audience!="public"&&account==null)return Error("eligibility",403);
         var uid=account?.Id;
-        if(uid!=null&&db.Database.IsRelational())
+        if(uid!=null)
             await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM \"Members\" WHERE \"AccountId\"={uid} FOR SHARE");
         var member=uid==null?null:await db.Members.SingleOrDefaultAsync(m=>m.AccountId==uid);
         var bio=FromMember(member)??input.Bio;

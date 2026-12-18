@@ -10,14 +10,14 @@ using System.Text;
 
 static class HttpChecks
 {
-    public static async Task Run()
+    public static async Task Run(string connection)
     {
         Environment.SetEnvironmentVariable("DOTNET_HOSTBUILDER__RELOADCONFIGONCHANGE","false");
         var builder=WebApplication.CreateBuilder(new WebApplicationOptions{EnvironmentName="Development"});
         builder.Logging.ClearProviders();
         builder.Configuration["Demo:OfficerPassword"]=Guid.NewGuid().ToString("N");
         builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
-        builder.Services.AddDbContext<PortalDb>(o=>o.UseInMemoryDatabase("http"));
+        builder.Services.AddDbContext<PortalDb>(o=>o.UseNpgsql(connection));
         builder.Services.AddAccounts();
         await using var app=builder.Build();
         app.UseRouting();

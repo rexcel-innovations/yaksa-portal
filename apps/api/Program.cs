@@ -2,12 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 var database = builder.Configuration.GetConnectionString("Yaksa");
-var samples = builder.Environment.IsDevelopment() && database is null;
-builder.Services.AddDbContext<PortalDb>(options =>
-{
-    if (samples) options.UseInMemoryDatabase("yaksa-demo");
-    else options.UseNpgsql(database);
-});
+builder.Services.AddDbContext<PortalDb>(options => options.UseNpgsql(database));
 builder.Services.AddAccounts();
 builder.Services.AddHostedService<ReviewClock>();
 if(builder.Configuration.GetValue<decimal?>("Governance:BoardThresholdNaira") is <0)throw new InvalidOperationException("Invalid Board threshold");
@@ -21,10 +16,10 @@ var seed = new Listing[] {
 };
 if (!EF.IsDesignTime)
 {
-    if (!samples && string.IsNullOrWhiteSpace(database)) throw new InvalidOperationException("Set ConnectionStrings__Yaksa.");
+    if (string.IsNullOrWhiteSpace(database)) throw new InvalidOperationException("Set ConnectionStrings__Yaksa.");
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<PortalDb>();
-    if(!samples) await db.Database.MigrateAsync();
+    await db.Database.MigrateAsync();
     if (app.Environment.IsDevelopment() && !await db.Listings.AnyAsync())
     {
         db.Listings.AddRange(seed);
