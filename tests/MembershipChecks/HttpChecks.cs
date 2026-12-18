@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Primitives;
 using System.Text.Json;
 using System.Text;
 
@@ -98,6 +99,33 @@ static class HttpChecks
         await Call("cases",403);
         await Call("admin",403);
         if(!(await Call("session",200)).GetProperty("signedIn").GetBoolean())throw new Exception("Personal access should survive revocation");
+        // Demo fixture: students sign in with the demo password in their seeded states.
+        var demo=builder.Configuration["Demo:OfficerPassword"];
+        async Task<JsonElement> SignIn(string login)
+        {
+            cookies=new Dictionary<string,string>();
+            await Call("login",200,new{login,password=demo});
+            return await Call("session",200);
+        }
+        var returned=(await SignIn("08000000021")).GetProperty("application");
+        if(returned.GetProperty("state").GetString()!="changes"||returned.GetProperty("reason").GetString() is not {Length:>0})
+            throw new Exception("Seeded returned case");
+        var active=await SignIn("08000000022");
+        if(active.GetProperty("card").GetProperty("alumni").GetBoolean())throw new Exception("Seeded active member");
+        await Call("notices",200);
+        var alumnus=await SignIn("08000000023");
+        if(!alumnus.GetProperty("card").GetProperty("alumni").GetBoolean())throw new Exception("Seeded alumnus");
+        await Call("notices",403);
+        await Call("register",400,new{login="08000000021",password=Guid.NewGuid().ToString("N")});
+        await using(var scope=app.Services.CreateAsyncScope()){
+            var db=scope.ServiceProvider.GetRequiredService<PortalDb>();
+            if((await db.Cases.ToListAsync()).Any(c=>c.Read().Validate()!=null))throw new Exception("Seeded profile fails validation");
+            var query=new QueryCollection(new Dictionary<string,StringValues>{["status"]="all"});
+            var listed=JsonSerializer.Serialize(((IValueHttpResult)await Discovery.List(db,query)).Value);
+            if(listed.Contains("demo-draft")||listed.Contains("demo-withdrawn")||!listed.Contains("past-grant"))
+                throw new Exception("Public listing must exclude draft and withdrawn programmes");
+        }
+        Console.WriteLine("OK demo fixture: returned case, member, alumnus, valid profiles, no draft or withdrawn listing");
     }
     class Body:Microsoft.AspNetCore.Http.Features.IHttpRequestBodyDetectionFeature{public bool CanHaveBody=>true;}
 }

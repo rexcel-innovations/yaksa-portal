@@ -17,7 +17,14 @@ static class Seeder
         ("+2348000000013",Roles.PublicRelations),("+2348000000014",Roles.Editor),
         ("+2348000000015",Roles.Admin)];
 
-    public static bool IsOfficerLogin(string phone)=>Officers.Any(o=>o.Phone==phone);
+    // Fictional students: a returned case, an active member and an alumnus.
+    static readonly (string Phone,string State,string Name,string Gender)[] Students=[
+        ("+2348000000021","changes","Demo Returned Student","Female"),
+        ("+2348000000022","approved","Demo Active Member","Male"),
+        ("+2348000000023","alumni","Demo Alumnus","Female")];
+
+    // Nobody may register a number the seeder owns.
+    public static bool IsDemoLogin(string phone)=>Officers.Any(o=>o.Phone==phone)||Students.Any(s=>s.Phone==phone);
 
     public static async Task RunAsync(IServiceProvider services)
     {
@@ -35,6 +42,8 @@ static class Seeder
             var officers=await OfficerAccounts(sp.GetRequiredService<UserManager<Account>>(),
                 sp.GetRequiredService<RoleManager<IdentityRole>>(),password);
             await FirstGrants(db,officers);
+            await DemoStudents(db,sp.GetRequiredService<UserManager<Account>>(),password,officers[Officers[0].Phone]);
+            await DemoProposals(db,config,officers[Officers[2].Phone]);
         }else await AccessBootstrap(db,config);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
@@ -77,6 +86,78 @@ static class Seeder
             Access.Record(db,"bootstrap","grant."+role,id);
         }
     }
+
+    static async Task DemoStudents(PortalDb db,UserManager<Account> users,string password,string officer)
+    {
+        var now=DateTime.UtcNow;
+        foreach(var (phone,state,name,gender) in Students){
+            var user=await users.FindByNameAsync(phone);
+            if(user==null){
+                user=new Account{UserName=phone,PhoneNumber=phone};
+                if(!(await users.CreateAsync(user,password)).Succeeded)throw new InvalidOperationException("Unable to seed demo students.");
+            }
+            if(await db.Cases.AnyAsync(c=>c.Id==user.Id))continue;
+            var alumnus=state=="alumni";
+            var profile=new Student(name,new DateOnly(alumnus?2001:2005,3,1),gender,"Demo Street, Yakasai","A",
+                alumnus?"Demo University":"Demo Secondary School",alumnus?"tertiary":"secondary",alumnus?"Education":null,
+                alumnus?"Graduate":"SS2",alumnus?2021:2022,alumnus?2025:2026,null,true,true,null,null,false,null,null);
+            var reason=state=="changes"?"Add your school name exactly as it appears on your school ID.":alumnus?"Graduated in 2025.":null;
+            db.Cases.Add(new(){Id=user.Id,Profile=JsonSerializer.Serialize(profile),State=state,Reason=reason,Updated=now.AddDays(-1)});
+            db.History.Add(new(Guid.NewGuid(),user.Id,user.Id,"submitted",null,null,now.AddDays(-30)));
+            if(state=="changes")db.History.Add(new(Guid.NewGuid(),user.Id,officer,"changes","physical",reason,now.AddDays(-1)));
+            else{
+                db.History.Add(new(Guid.NewGuid(),user.Id,officer,"approved","physical",null,now.AddDays(-29)));
+                db.Members.Add(new(){AccountId=user.Id,Issued=now.AddDays(-29),ReviewDue=Kano.Today.AddYears(1),
+                    ApprovedProfile=JsonSerializer.Serialize(profile),Alumni=alumnus});
+            }
+            if(alumnus){
+                db.History.Add(new(Guid.NewGuid(),user.Id,officer,"alumni","physical",reason,now.AddDays(-1)));
+                db.Graduates.Add(new(){Id=user.Id,Alias=name,Qualification="BSc Education",Profession="Teacher",
+                    Employment="Demo Secondary School",Visible=true,ShowEmployment=true,Mentor=true,Volunteer=true});
+            }
+            Access.Record(db,"seed","membership."+state,user.Id);
+        }
+    }
+
+    // A draft proposal and a withdrawn programme by the Academic Director. Neither is public.
+    static async Task DemoProposals(PortalDb db,IConfiguration config,string director)
+    {
+        var threshold=config.GetValue("Governance:BoardThresholdNaira",500000m);
+        var today=Kano.Today;
+        var now=DateTime.UtcNow;
+        if(!await db.Reviews.AnyAsync(r=>r.Subject=="demo-draft")){
+            var draft=new ReviewItem{Subject="demo-draft",Author=director,Revision=1,Threshold=threshold,
+                Payload=JsonSerializer.Serialize(Proposal("Exam preparation classes","Azuzuwan shirin jarabawa","exams",
+                    "Weekend revision classes for secondary students before final exams.",
+                    "Darussan bita na ƙarshen mako ga ɗaliban sakandare kafin jarabawar ƙarshe.",
+                    "Ten revision sessions and practice papers.","Darussan bita goma da takardun gwaji.",
+                    "Secondary students in their final year.","Ɗaliban sakandare a shekarar ƙarshe.",today))};
+            db.Reviews.Add(draft);
+            db.Steps.Add(new(Guid.NewGuid(),draft.Id,director,Roles.AcademicDirector,"draft","draft","save","Demo draft",now));
+        }
+        if(!await db.Programmes.AnyAsync(p=>p.Id=="demo-withdrawn")){
+            var rules=Proposal("Holiday reading club","Ƙungiyar karatu ta hutu","training",
+                "A reading club during the school holiday. This round was withdrawn.",
+                "Ƙungiyar karatu a lokacin hutun makaranta. An janye wannan zagaye.",
+                "Books to borrow and weekly reading sessions.","Littattafan aro da zaman karatu na mako-mako.",
+                "Secondary students in Kano.","Ɗaliban sakandare a Kano.",today);
+            db.Programmes.Add(new(){Id="demo-withdrawn",Owner=director,State="withdrawn",Definition=JsonSerializer.Serialize(rules)});
+            var item=new ReviewItem{Subject="demo-withdrawn",Author=director,Revision=1,Threshold=threshold,Stage="withdrawn",
+                Payload=JsonSerializer.Serialize(rules)};
+            db.Reviews.Add(item);
+            db.Steps.Add(new(Guid.NewGuid(),item.Id,director,Roles.AcademicDirector,"published","withdrawn","withdraw","Demo withdrawal",now));
+        }
+    }
+
+    // A complete proposal, so the Academic Director can edit and submit it.
+    static Rules Proposal(string title,string titleHa,string type,string description,string descriptionHa,
+        string benefit,string benefitHa,string criteria,string criteriaHa,DateOnly today)=>
+        new(Title:title,Type:type,Provider:"YAKSA Academic Office",Source:"association",Level:"secondary",Route:"hosted",
+            Audience:"public",Ward:"",Gender:"",Description:description,Benefit:benefit,Criteria:criteria,
+            Selection:"merit",Repeat:"allow",Months:0,Intake:40,Places:20,Value:5000,Closes:today.AddDays(45),
+            Questions:[new("Which subjects do you need? / Waɗanne darussa kake buƙata?","text",true,[])],Destination:null,
+            TitleHa:titleHa,DescriptionHa:descriptionHa,BenefitHa:benefitHa,CriteriaHa:criteriaHa,
+            Opens:today,Delivery:today.AddDays(90),Objective:"Help secondary students prepare for the next stage of school.");
 
     // Outside demo mode: one Access Administrator from configuration, only if none was ever granted.
     static async Task AccessBootstrap(PortalDb db,IConfiguration config)

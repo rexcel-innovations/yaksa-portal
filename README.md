@@ -32,6 +32,17 @@ Open [YAKSA](http://127.0.0.1:3107) or [Hausa](http://127.0.0.1:3107/?lang=ha). 
 
 At startup the API applies pending migrations. It then runs `apps/api/Seeder.cs`, which holds all seed data and adds only what is missing. Demo closing dates count from the day of the first seed. To reset the demo data, run `docker compose down -v`, then start again.
 
+When `DEMO_OFFICER_PASSWORD` is set, the seeder also adds fictional people. They all use that password.
+
+| Login | Who |
+| --- | --- |
+| 08000000001 to 08000000015 | One officer for each role. See [Programmes](docs/PROGRAMMES.md). |
+| 08000000021 | Student whose application was returned for a correction |
+| 08000000022 | Active member with a card |
+| 08000000023 | Alumna listed as a mentor |
+
+The seeder also adds a draft proposal and a withdrawn programme by the Academic Director. Neither appears in public listings.
+
 ### Without Docker
 
 Use .NET 10 and Node 24. The API needs PostgreSQL. Compose publishes its database on 127.0.0.1:55432 only. Set `YAKSA_DB_PORT` to change the port. In one terminal from the repository root run

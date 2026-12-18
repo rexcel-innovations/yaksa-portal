@@ -62,7 +62,7 @@ static class Accounts
     {
         var phone=Phone(input.Login);
         var email=string.IsNullOrWhiteSpace(input.Email)?null:input.Email.Trim();
-        if(phone==null || Seeder.IsOfficerLogin(phone) ||
+        if(phone==null || Seeder.IsDemoLogin(phone) ||
            (email!=null && (!MailAddress.TryCreate(email,out var address)||address.Address!=email)) ||
            string.IsNullOrEmpty(input.Password)||input.Password.Length<12) return Results.BadRequest(new{error="registration"});
         var user=new Account{UserName=phone,PhoneNumber=phone,Email=email};
