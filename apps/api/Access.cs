@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using static Api;
 
 class Mandate
 {
@@ -106,7 +107,7 @@ static class Access
         Mandate row;
         if(cmd.Kind=="revoke"&&cmd.Id!=null){
             var prior=await db.Mandates.FindAsync(cmd.Id.Value);
-            if(prior==null||prior.Revoked!=null||prior.Ends<=now)return Results.Conflict(new{error="stale"});
+            if(prior==null||prior.Revoked!=null||prior.Ends<=now)return Stale();
             if(prior.AccountId==actor)return Results.Forbid();
             row=prior;row.Revoked=now;row.RemovalRef=cmd.Reference.Trim();
         }else if(cmd.Kind is "grant" or "appointment"){

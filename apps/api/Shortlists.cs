@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using static Api;
 
 static partial class Opportunities
 {
@@ -68,7 +69,7 @@ static partial class Opportunities
 
     static async Task<object[]> GovernanceView(ClaimsPrincipal user,PortalDb db)
     {
-        var actor=Id(user);var role=Role(user);
+        var actor=UserId(user);var role=Role(user);
         var items=await db.Reviews.AsNoTracking().OrderByDescending(x=>x.Revision).ToArrayAsync();
         var history=await db.Steps.AsNoTracking().OrderBy(x=>x.At).ToListAsync();
         var result=new List<object>();

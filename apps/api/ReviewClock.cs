@@ -27,7 +27,7 @@ static partial class Opportunities
             foreach(var item in await db.Reviews.Where(x=>x.Subject==id).ToArrayAsync()){
                 if(item.Stage=="scheduled"&&item.Release<=now){
                     var p=await db.Programmes.FindAsync(id);
-                    if(JsonSerializer.Deserialize<Rules>(item.Payload)!.Closes<Student.Today){
+                    if(JsonSerializer.Deserialize<Rules>(item.Payload)!.Closes<Kano.Date(now)){
                         Step(db,config,item,"clock","System","expired","Window ended before release","returned");
                         continue;
                     }

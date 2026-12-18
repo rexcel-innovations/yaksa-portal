@@ -1,12 +1,13 @@
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using static Api;
 
 static partial class Opportunities
 {
     public static async Task<IResult> Decide(string programme,Guid id,Verdict v,ClaimsPrincipal user,PortalDb db)
     {
-        var actor=Id(user);
+        var actor=UserId(user);
         var assigned=Access.Scopes(user).Contains(programme);
         if(user.IsInRole(Roles.Reviewer)&&!assigned&&v.Action is not ("withdrawn" or "revoke"))return Results.Forbid();
         var e=await db.Entries.SingleOrDefaultAsync(x=>x.ProgrammeId==programme&&x.Id==id);
@@ -64,7 +65,7 @@ static partial class Opportunities
     }
     static async Task<IResult> ProfileUpdate(Graduate profile,ClaimsPrincipal user,PortalDb db)
     {
-        var id=Id(user);
+        var id=UserId(user);
         if(!await db.Members.AnyAsync(m=>m.AccountId==id&&m.Alumni))return Results.Forbid();
         if(Blank(profile.Alias,80)||Blank(profile.Qualification,160)||Blank(profile.Profession,160)||
             profile.Employment?.Length>100)return Error("fields");
@@ -78,7 +79,7 @@ static partial class Opportunities
     static async Task<IResult> Connect(Connection input,ClaimsPrincipal user,PortalDb db)
     {
         var g=await db.Graduates.SingleOrDefaultAsync(x=>x.PublicId==input.Mentor&&x.Visible&&x.Mentor);
-        var me=Id(user);
+        var me=UserId(user);
         if(g==null||me==g.Id||!await db.Members.AnyAsync(m=>m.AccountId==me&&!m.Alumni))return Results.Forbid();
         if(Blank(input.Topic))return Error("fields");
         if(await db.Introductions.AnyAsync(x=>x.StudentId==me&&x.MentorId==g.Id))return Error("duplicate",409);
@@ -88,7 +89,7 @@ static partial class Opportunities
     }
     static async Task<IResult> Respond(Guid id,Reply input,ClaimsPrincipal user,PortalDb db)
     {
-        var me=Id(user);
+        var me=UserId(user);
         var x=await db.Introductions.SingleOrDefaultAsync(x=>x.Id==id&&x.MentorId==me&&x.State=="requested");
         if(x==null||Blank(input.Message))return Error("fields");
         x.State=input.Accept?"accepted":"declined";x.Reply=input.Message;
@@ -97,7 +98,7 @@ static partial class Opportunities
     }
     static async Task<IResult> Dashboard(ClaimsPrincipal user,PortalDb db)
     {
-        var me=Id(user);var role=Role(user);
+        var me=UserId(user);var role=Role(user);
         var staff=role is Roles.Officer or Roles.AcademicDirector or Roles.Committee or Roles.President or Roles.Trustee;
         var member=await db.Members.SingleOrDefaultAsync(m=>m.AccountId==me);
         var bio=FromMember(member);

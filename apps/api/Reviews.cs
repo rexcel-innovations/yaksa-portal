@@ -1,13 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using System.Text.Json;
+using static Api;
 
 record Submission(Student Profile, Guid? Version);
 record Decision(Guid Version, string Action, string? Method, string? Reason);
 static class Reviews
 {
-    static string Id(ClaimsPrincipal user) => user.FindFirstValue(ClaimTypes.NameIdentifier)!;
-    static IResult Stale()=>Results.Conflict(new{error="stale"});
     public static void Map(RouteGroupBuilder api)
     {
         api.MapGet("/session",Session);
@@ -21,7 +20,7 @@ static class Reviews
     static async Task<IResult> Session(ClaimsPrincipal user,PortalDb db)
     {
         if(user.Identity?.IsAuthenticated!=true) return Results.Ok(new{signedIn=false});
-        var id=Id(user);
+        var id=UserId(user);
         var account=await db.Users.SingleAsync(u=>u.Id==id);
         var item=await db.Cases.FindAsync(id);
         var member=await db.Members.SingleOrDefaultAsync(m=>m.AccountId==id);
@@ -41,7 +40,7 @@ static class Reviews
         if(request.Profile==null) return Results.BadRequest(new{error="fields"});
         var error=request.Profile.Validate();
         if(error!=null) return Results.BadRequest(new{error});
-        var id=Id(user);
+        var id=UserId(user);
         var item=await db.Cases.FindAsync(id);
         if(item?.Version!=request.Version || item?.State is "submitted" or "declined" or "alumni") return Stale();
         if(item==null){
@@ -75,7 +74,7 @@ static class Reviews
     {
         // A conditional version update and the unique member row make one SaveChanges
         // transaction the only winner when officers decide at once.
-        var actor=Id(user);
+        var actor=UserId(user);
         if(actor==id)return Results.Forbid();
         var item=await db.Cases.SingleOrDefaultAsync(c=>c.Id==id);
         if(item==null)return Results.NotFound();
@@ -118,7 +117,7 @@ static class Reviews
         db.History.Add(new(Guid.NewGuid(),item.Id,actor,action,method,item.Reason,item.Updated));
         try{await db.SaveChangesAsync();}
         catch(DbUpdateConcurrencyException){return Stale();}
-        catch(DbUpdateException ex) when(ex.InnerException is Npgsql.PostgresException{SqlState:"23505"}){return Stale();}
+        catch(DbUpdateException ex) when(IsUniqueViolation(ex)){return Stale();}
         return Results.Ok(new{state=action});
     }
 }

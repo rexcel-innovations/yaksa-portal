@@ -71,9 +71,50 @@ try
     Check(member.Number==number && member.Token!=token && Status(await Reviews.Verify(token,db))==404,"permanent number and replaced QR");
     await Reviews.Decide(item.Id,Decide("alumni"),officer,db);
     Check(member.Alumni && member.Number==number,"officer-confirmed graduation");
+    // Programme rules: hosted forms carry no provider link; external links must be HTTPS.
+    var hosted=new Rules(Title:"Closing check",Type:"training",Provider:"Demo provider",Source:"association",Level:"any",
+        Route:"hosted",Audience:"public",Ward:"",Gender:"",Description:"Demo",Benefit:"Demo",Criteria:"Demo",Selection:"first",
+        Repeat:"allow",Months:0,Intake:10,Places:1,Value:0,Closes:Kano.Today.AddDays(30),Questions:[],Destination:null);
+    var external=hosted with{Route="external",Destination="https://example.org/apply"};
+    Check(!Opportunities.Invalid(hosted) && !Opportunities.Invalid(external),"valid hosted and external rules");
+    Check(Opportunities.Invalid(hosted with{Destination="https://example.org/apply"}),"hosted form rejects a provider link");
+    Check(Opportunities.Invalid(external with{Destination="http://example.org/apply"}) &&
+        Opportunities.Invalid(external with{Destination="javascript:alert(1)"}),"external link must be HTTPS");
+    // T09: a programme closes at the end of its closing day in Kano, 23:00 UTC.
+    db.Programmes.Add(new(){Id="closing-check",State="published",
+        Definition=JsonSerializer.Serialize(hosted with{Closes=new DateOnly(2027,1,10)})});
+    db.Users.AddRange(new[]{"+2348011110001","+2348011110002","+2348011110003"}
+        .Select(phone=>new Account{Id="t09-"+phone,UserName=phone,PhoneNumber=phone}));
+    await db.SaveChangesAsync();
+    async Task<IResult> ApplyAt(string utc,string phone)
+    {
+        Kano.Clock=new TestClock(DateTimeOffset.Parse(utc));
+        var user=new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier,"t09-"+phone),
+            new Claim(ClaimTypes.Name,phone)],"demo"));
+        await using var request=new PortalDb(options);
+        var result=await Opportunities.Apply("closing-check",new(new("Demo Applicant","Demo School","secondary","A","Female"),
+            [],false,null,false),user,request);
+        if(Status(result)==200)await request.SaveChangesAsync();
+        return result;
+    }
+    static string Body(IResult r)=>JsonSerializer.Serialize(((IValueHttpResult)r).Value);
+    try{
+        var before=await ApplyAt("2027-01-10T22:59:59Z","+2348011110001");
+        var at=await ApplyAt("2027-01-10T23:00:00Z","+2348011110002");
+        var after=await ApplyAt("2027-01-10T23:00:01Z","+2348011110003");
+        Check(Status(before)==200 && Status(at)==409 && Body(at).Contains("closed") && Status(after)==409,
+            "applications close at Kano midnight on the closing day");
+        var replay=await ApplyAt("2027-01-10T23:00:01Z","+2348011110001");
+        Check(Status(replay)==200 && Body(replay)==Body(before),"receipt still returned after closing");
+    }finally{Kano.Clock=TimeProvider.System;}
     await HttpChecks.Run(server.ConnectionString);
 }
 finally
 {
     await db.Database.EnsureDeletedAsync();
+}
+
+class TestClock(DateTimeOffset now):TimeProvider
+{
+    public override DateTimeOffset GetUtcNow()=>now;
 }

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using System.Text.Json;
+using static Api;
 
 static partial class Opportunities
 {
@@ -12,7 +13,7 @@ static partial class Opportunities
         response.Headers.CacheControl="private, no-store";
         var role=Role(user);
         if(role=="")return Results.Forbid();
-        var id=Id(user);
+        var id=UserId(user);
         var now=DateTime.UtcNow;
         var tasks=new List<Work>();
         var scopes=Access.Scopes(user);

@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using static Api;
 
 record Copy(string Title,string Body,string TitleHa,string BodyHa,DateOnly? Date=null,string? Venue=null,string? Source=null);
 record Edit(string Action,string? Id=null,Guid? Version=null,string? Kind=null,Copy? Draft=null,bool Verified=false);
@@ -27,7 +28,7 @@ static class Editorial
     {
         api.MapGet("/publications", (PortalDb db)=>Feed(db,false));
         api.MapGet("/notices",async (PortalDb db,ClaimsPrincipal user)=>{
-            var id=user.FindFirstValue(ClaimTypes.NameIdentifier);
+            var id=UserId(user);
             if(!await db.Members.AnyAsync(m=>m.AccountId==id&&!m.Alumni))return Results.Forbid();
             return await Feed(db,true);
         }).RequireAuthorization();
@@ -56,7 +57,7 @@ static class Editorial
     static async Task<IResult> Save(Edit input,PortalDb db,ClaimsPrincipal user)
     {
         var row=input.Id==null?null:await db.Publications.FindAsync(input.Id);
-        if(row?.Version!=input.Version||input.Id!=null&&row==null)return Results.Conflict(new{error="stale"});
+        if(row?.Version!=input.Version||input.Id!=null&&row==null)return Stale();
         if(input.Action=="save"&&input.Draft is {} c&&kinds.Contains(input.Kind)){
             if(Missing(c.Title)||c.Title.Length>140||c.TitleHa?.Length>140||c.Body?.Length>4000||
                c.BodyHa?.Length>4000||c.Venue?.Length>160||c.Source?.Length>300||
@@ -65,7 +66,7 @@ static class Editorial
                 row=new(){Kind=input.Kind!};
                 if(row.Kind is "about" or "academy" or "contact"){
                     row.Id=row.Kind;
-                    if(await db.Publications.AnyAsync(x=>x.Id==row.Id))return Results.Conflict(new{error="stale"});
+                    if(await db.Publications.AnyAsync(x=>x.Id==row.Id))return Stale();
                 }
                 db.Add(row);
             }
@@ -81,11 +82,11 @@ static class Editorial
             row.Live=null;row.Published=null;
         }else return Results.BadRequest(new{error="fields"});
         row.Version=Guid.NewGuid();row.Updated=DateTime.UtcNow;
-        Access.Record(db,user.FindFirstValue(ClaimTypes.NameIdentifier)!,"content."+input.Action,row.Id);
-        db.EditorialLogs.Add(new(Guid.NewGuid(),row.Id,user.FindFirstValue(ClaimTypes.NameIdentifier)!,input.Action,row.Updated,row.Version));
+        Access.Record(db,UserId(user),"content."+input.Action,row.Id);
+        db.EditorialLogs.Add(new(Guid.NewGuid(),row.Id,UserId(user),input.Action,row.Updated,row.Version));
         try{await db.SaveChangesAsync();}
-        catch(DbUpdateConcurrencyException){return Results.Conflict(new{error="stale"});}
-        catch(DbUpdateException ex)when(ex.InnerException is Npgsql.PostgresException{SqlState:"23505"}){return Results.Conflict(new{error="stale"});}
+        catch(DbUpdateConcurrencyException){return Stale();}
+        catch(DbUpdateException ex)when(IsUniqueViolation(ex)){return Stale();}
         return Results.Ok(new{row.Id,row.Version});
     }
 }

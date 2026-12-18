@@ -15,7 +15,7 @@ record Student(string Name, DateOnly Birth, string Gender, string Address, strin
 {
     public static readonly string[] Categories =
         ["primary","secondary","islamiyya","tertiary","postgraduate","vocational"];
-    public static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow.AddHours(1));
+    public static DateOnly Today => Kano.Today;
     static bool Missing(string? s) => string.IsNullOrWhiteSpace(s) || s.Length > 160;
     public static bool InvalidImage(string? s) => !string.IsNullOrEmpty(s) &&
         (s.Length > 700000 || !s.StartsWith("data:image/jpeg;base64,/9j/", StringComparison.Ordinal) ||
@@ -55,7 +55,7 @@ class Member
     public string ApprovedProfile { get; set; } = null!;
     public bool Alumni { get; set; }
     public Guid Token { get; set; } = Guid.NewGuid();
-    public string Number => $"YAKSA-{Issued.AddHours(1).Year}-{Id:D5}";
+    public string Number => $"YAKSA-{Kano.Date(Issued).Year}-{Id:D5}";
 }
 record CaseEvent(Guid Id, string CaseId, string ActorId, string Action, string? Method,
     string? Reason, DateTime At);

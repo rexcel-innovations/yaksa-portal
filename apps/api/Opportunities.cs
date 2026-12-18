@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using System.Text.Json;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using static Api;
 
 record Note(string Reason);
 record Intake(Bio? Bio,string[] Answers,bool Consent,string? OfflinePhone,bool Attested);
@@ -9,9 +11,7 @@ record Connection(Guid Mentor,string Topic);
 record Reply(bool Accept,string Message);
 static partial class Opportunities
 {
-    static string Id(ClaimsPrincipal u)=>u.FindFirstValue(ClaimTypes.NameIdentifier)!;
     internal static string Role(ClaimsPrincipal u)=>Roles.Staff.Append(Roles.Reviewer).FirstOrDefault(u.IsInRole)??"";
-    static IResult Error(string error,int status=400)=>Results.Json(new{error},statusCode:status);
     static bool Blank(string? s,int max=300)=>string.IsNullOrWhiteSpace(s)||s.Length>max;
     static void Log(PortalDb db,string actor,string? recipient,string subject,string action,string detail="",bool hidden=false)
         =>db.Activities.Add(new(Guid.NewGuid(),actor,recipient,subject,action,detail,DateTime.UtcNow){Private=hidden});
@@ -20,6 +20,8 @@ static partial class Opportunities
     {
         api.MapGet("/impact",Impact);
         api.MapGet("/admin",Administration).RequireAuthorization();
+        // Every POST under /hub runs in one transaction under a programme lock. Handlers only
+        // change tracked entities. This filter saves, or saves nothing when the result is a refusal.
         var g=api.MapGroup("/hub").RequireAuthorization();
         g.AddEndpointFilter(async (ctx,next)=>{
             var http=ctx.HttpContext;
@@ -28,15 +30,15 @@ static partial class Opportunities
             try{
                 await using var tx=await db.Database.BeginTransactionAsync();
                 // Programme writes share a lock so intake and award counts are current.
-                var key=http.Request.RouteValues["programme"]?.ToString()??Id(http.User);
+                var key=http.Request.RouteValues["programme"]?.ToString()??UserId(http.User);
                 await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 4))");
                 var result=await next(ctx);
-                if(result is IStatusCodeHttpResult{StatusCode:>=400})return result;
+                if(result is IStatusCodeHttpResult{StatusCode:>=400} or ForbidHttpResult or ChallengeHttpResult)return result;
                 await db.SaveChangesAsync();
                 await tx.CommitAsync();
                 return result;
             }catch(DbUpdateConcurrencyException){return Error("stale",409);}
-            catch(DbUpdateException ex)when(ex.InnerException is Npgsql.PostgresException{SqlState:"23505"}){return Error("duplicate",409);}
+            catch(DbUpdateException ex)when(IsUniqueViolation(ex)){return Error("duplicate",409);}
         });
         g.MapGet("",Dashboard);
         g.MapPost("/{programme}/govern",Govern);
@@ -50,19 +52,19 @@ static partial class Opportunities
     }
     static async Task<IResult> Read(ClaimsPrincipal user,PortalDb db)
     {
-        var me=Id(user);
+        var me=UserId(user);
         foreach(var a in await db.Activities.Where(a=>a.Recipient==me&&!a.Seen).ToListAsync())a.Seen=true;
         return Results.Ok(new{});
     }
     static async Task<IResult> Save(string programme,ClaimsPrincipal user,PortalDb db)
     {
-        var me=Id(user);
+        var me=UserId(user);
         if(await db.Bookmarks.FindAsync(me,programme) is {} bookmark)db.Remove(bookmark);
         else if(await db.Programmes.AnyAsync(p=>p.Id==programme&&p.State=="published"))db.Bookmarks.Add(new(me,programme));
         else return Error("missing",404);
         return Results.Ok(new{});
     }
-    static bool Invalid(Rules r)=>
+    internal static bool Invalid(Rules r)=>
         Blank(r.Title,120)||Blank(r.Provider,120)||Blank(r.Description,2000)||Blank(r.Criteria,1000)||Blank(r.Benefit,1000)||
             r.Type is not ("scholarship" or "assistance" or "exams" or "admission" or "training" or "vocational" or "internship" or "fellowship" or "employment" or "mentorship" or "competition" or "community" or "sport" or "awareness" or "welfare" or "social")||
             r.Level is not ("any" or "primary" or "secondary" or "islamiyya" or "undergraduate" or "vocational" or "postgraduate")||
@@ -72,7 +74,7 @@ static partial class Opportunities
             r.Selection is not ("first" or "merit" or "need" or "committee" or "combined")||
             r.Repeat is not ("allow" or "never" or "cooldown")||r.Months is <0 or >600||r.Repeat=="cooldown"&&r.Months==0||
             r.Intake<1||r.Places<1||r.Places>r.Intake||r.Value<0||r.Value>1000000000000||r.Closes<Student.Today||
-            r.Route is not ("external" or "hosted")||r.Route=="external"&&
+            r.Route is not ("external" or "hosted")||r.Route=="hosted"&&!string.IsNullOrEmpty(r.Destination)||r.Route=="external"&&
             (!Uri.TryCreate(r.Destination,UriKind.Absolute,out var url)||url.Scheme!="https"||url.UserInfo!=""||r.Repeat!="allow"||r.Questions?.Length>0)||
             r.Questions==null||r.Questions.Length>20||r.Questions.Any(q=>q==null||Blank(q.Label,160)||
             q.Kind is not ("text" or "number" or "date" or "choice" or "image")||q.Choices==null||
@@ -112,7 +114,7 @@ static partial class Opportunities
         var p=await db.Programmes.FindAsync(programme);
         if(p==null)return Error("missing",404);
         var r=p.Read();
-        var actor=Id(user);
+        var actor=UserId(user);
         var offline=input.OfflinePhone!=null;
         if(offline&&(!user.IsInRole(Roles.Officer)||!input.Attested))return Results.Forbid();
         var phone=offline?Accounts.Phone(input.OfflinePhone):user.Identity?.Name;

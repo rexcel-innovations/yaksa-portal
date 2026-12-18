@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using static Api;
 
 record Motion(string Action,string Reason,Guid? Token=null,Rules? Rules=null,DateTimeOffset? Until=null,
     string? Minutes=null,Guid[]? Candidates=null);
@@ -44,7 +45,7 @@ static partial class Opportunities
     }
     static async Task<IResult> Govern(string programme,Motion m,ClaimsPrincipal user,PortalDb db,IConfiguration config)
     {
-        var actor=Id(user);var role=Role(user);var now=DateTime.UtcNow;
+        var actor=UserId(user);var role=Role(user);var now=DateTime.UtcNow;
         if(Blank(m.Reason,1000))return Error("reason");
         var creating=programme=="new";if(creating)programme=Guid.NewGuid().ToString("N");
         var p=await db.Programmes.FindAsync(programme);
@@ -115,7 +116,7 @@ static partial class Opportunities
             else if(stage=="president"&&m.Action=="reject"){
                 next="rejected";if(p!=null)p.Paused=false;
             }else if(stage=="president"&&m.Action=="approve"){
-                if(m.Until is {} at&&(at<=now||DateOnly.FromDateTime(at.UtcDateTime.AddHours(1))>r.Closes))return Error("fields");
+                if(m.Until is {} at&&(at<=now||Kano.Date(at.UtcDateTime)>r.Closes))return Error("fields");
                 item.Release=m.Until?.UtcDateTime;
                 next=Total(r)>item.Threshold?"board":item.Release>now?"scheduled":"published";
             }else if(stage=="board"&&m.Action=="resolve"){
