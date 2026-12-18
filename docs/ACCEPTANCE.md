@@ -2,7 +2,7 @@
 
 The [Milestone 4.5 governance rules](GOVERNANCE.md) supersede earlier publication and individual beneficiary approval instructions.
 
-All tests are planned. Run API integration cases against PostgreSQL with independent sessions for races. Use browser automation for journeys and manual checks for keyboard, reading order and translation quality. Record the commit, fixture, device, expected and observed result for failures.
+Evidence for each case is recorded in [Acceptance evidence](EVIDENCE.md). Run API integration cases against PostgreSQL with independent sessions for races. Use browser automation for journeys and manual checks for keyboard, reading order and translation quality. Record the commit, fixture, device, expected and observed result for failures.
 
 | Test | Requirement | Action and expected result |
 | --- | --- | --- |
