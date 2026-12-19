@@ -90,7 +90,8 @@ static class HttpChecks
             await using var scope=app.Services.CreateAsyncScope();
             var db=scope.ServiceProvider.GetRequiredService<PortalDb>();
             return string.Join("/",await db.Programmes.CountAsync(),await db.Users.CountAsync(),await db.Mandates.CountAsync(),
-                await db.Cases.CountAsync(),await db.Members.CountAsync(),await db.Reviews.CountAsync(),await db.AuditRecords.CountAsync());
+                await db.Cases.CountAsync(),await db.Members.CountAsync(),await db.Reviews.CountAsync(),await db.AuditRecords.CountAsync(),
+                await db.Publications.CountAsync());
         }
         var before=await Counts();
         await Seeder.RunAsync(app.Services);
@@ -116,6 +117,9 @@ static class HttpChecks
         var alumnus=await SignIn("08000000023");
         if(!alumnus.GetProperty("card").GetProperty("alumni").GetBoolean())throw new Exception("Seeded alumnus");
         await Call("notices",403);
+        var waiting=await SignIn("08000000024");
+        if(waiting.GetProperty("application").GetProperty("state").GetString()!="submitted"||waiting.GetProperty("card").ValueKind!=JsonValueKind.Null)
+            throw new Exception("Seeded applicant awaiting review");
         await Call("register",400,new{login="08000000021",password=Guid.NewGuid().ToString("N")});
         await using(var scope=app.Services.CreateAsyncScope()){
             var db=scope.ServiceProvider.GetRequiredService<PortalDb>();
@@ -125,7 +129,10 @@ static class HttpChecks
             if(listed.Contains("demo-draft")||listed.Contains("demo-withdrawn")||!listed.Contains("past-grant"))
                 throw new Exception("Public listing must exclude draft and withdrawn programmes");
         }
-        Console.WriteLine("OK demo fixture: returned case, member, alumnus, valid profiles, no draft or withdrawn listing");
+        var demoEvent=(await Call("publications",200)).EnumerateArray().SingleOrDefault(x=>x.GetProperty("id").GetString()=="demo-event");
+        if(demoEvent.ValueKind!=JsonValueKind.Object||demoEvent.GetProperty("date").GetString() is not {Length:10})
+            throw new Exception("Seeded event must be public with a date");
+        Console.WriteLine("OK demo fixture: returned case, member, alumnus, valid profiles, case awaiting review, no draft or withdrawn listing, dated event");
     }
     class Body:Microsoft.AspNetCore.Http.Features.IHttpRequestBodyDetectionFeature{public bool CanHaveBody=>true;}
 }

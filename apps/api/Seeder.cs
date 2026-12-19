@@ -17,11 +17,12 @@ static class Seeder
         ("+2348000000013",Roles.PublicRelations),("+2348000000014",Roles.Editor),
         ("+2348000000015",Roles.Admin)];
 
-    // Fictional students: a returned case, an active member and an alumnus.
+    // Fictional students: a returned case, an active member, an alumnus and a case awaiting review.
     static readonly (string Phone,string State,string Name,string Gender)[] Students=[
         ("+2348000000021","changes","Demo Returned Student","Female"),
         ("+2348000000022","approved","Demo Active Member","Male"),
-        ("+2348000000023","alumni","Demo Alumnus","Female")];
+        ("+2348000000023","alumni","Demo Alumnus","Female"),
+        ("+2348000000024","submitted","Demo New Applicant","Male")];
 
     // Nobody may register a number the seeder owns.
     public static bool IsDemoLogin(string phone)=>Officers.Any(o=>o.Phone==phone)||Students.Any(s=>s.Phone==phone);
@@ -44,6 +45,7 @@ static class Seeder
             await FirstGrants(db,officers);
             await DemoStudents(db,sp.GetRequiredService<UserManager<Account>>(),password,officers[Officers[0].Phone]);
             await DemoProposals(db,config,officers[Officers[2].Phone]);
+            await DemoEvent(db,officers[Officers[13].Phone]);
         }else await AccessBootstrap(db,config);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
@@ -55,6 +57,21 @@ static class Seeder
             if(await db.Programmes.AnyAsync(p=>p.Id==slug))continue;
             db.Programmes.Add(new(){Id=slug,State="published",Definition=JsonSerializer.Serialize(rules)});
         }
+    }
+
+    // A published event for the stakeholder session in which the Editor corrects an event date.
+    static async Task DemoEvent(PortalDb db,string editor)
+    {
+        if(await db.Publications.AnyAsync(p=>p.Id=="demo-event"))return;
+        var copy=JsonSerializer.Serialize(new Copy(Title:"Study skills day",TitleHa:"Ranar dabarun karatu",
+            Body:"Sample event. Students share study tips and plans for exams.",
+            BodyHa:"Taron gwaji. Ɗalibai za su tattauna dabarun karatu da shirin jarabawa.",
+            Date:Kano.Today.AddDays(14),Venue:"Demo hall, Yakasai",Source:"Demo data for the editor session"));
+        var now=DateTime.UtcNow;
+        var row=new Publication{Id="demo-event",Kind="event",Draft=copy,Live=copy,Updated=now,Published=now,Version=Guid.NewGuid()};
+        db.Publications.Add(row);
+        db.EditorialLogs.Add(new(Guid.NewGuid(),row.Id,editor,"publish",now,row.Version));
+        Access.Record(db,"seed","content.publish",row.Id);
     }
 
     static async Task<Dictionary<string,string>> OfficerAccounts(UserManager<Account> users,RoleManager<IdentityRole> roles,string password)
@@ -105,7 +122,7 @@ static class Seeder
             db.Cases.Add(new(){Id=user.Id,Profile=JsonSerializer.Serialize(profile),State=state,Reason=reason,Updated=now.AddDays(-1)});
             db.History.Add(new(Guid.NewGuid(),user.Id,user.Id,"submitted",null,null,now.AddDays(-30)));
             if(state=="changes")db.History.Add(new(Guid.NewGuid(),user.Id,officer,"changes","physical",reason,now.AddDays(-1)));
-            else{
+            else if(state!="submitted"){
                 db.History.Add(new(Guid.NewGuid(),user.Id,officer,"approved","physical",null,now.AddDays(-29)));
                 db.Members.Add(new(){AccountId=user.Id,Issued=now.AddDays(-29),ReviewDue=Kano.Today.AddYears(1),
                     ApprovedProfile=JsonSerializer.Serialize(profile),Alumni=alumnus});

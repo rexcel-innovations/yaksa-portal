@@ -40,8 +40,9 @@ When `DEMO_OFFICER_PASSWORD` is set, the seeder also adds fictional people. They
 | 08000000021 | Student whose application was returned for a correction |
 | 08000000022 | Active member with a card |
 | 08000000023 | Alumna listed as a mentor |
+| 08000000024 | Applicant waiting for an officer's review |
 
-The seeder also adds a draft proposal and a withdrawn programme by the Academic Director. Neither appears in public listings.
+The seeder also adds a draft proposal and a withdrawn programme by the Academic Director. Neither appears in public listings. It also publishes a sample event, "Study skills day", two weeks after the first seed, for the editor session in [Sessions](docs/SESSIONS.md).
 
 ### Without Docker
 
