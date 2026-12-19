@@ -12,7 +12,7 @@ Status values:
 
 | Item | Value |
 | --- | --- |
-| Machine | Windows 11 Pro, Docker Desktop, local only |
+| Machine | Windows 11 Pro, Docker Desktop, local only. No VPS rehearsal (decision below). |
 | .NET | SDK 11.0.101, building for .NET 10 |
 | Docker | 29.9.3, Compose project `yaksa-m6` |
 | Database | PostgreSQL 17 (`postgres:17-alpine`) |
@@ -38,12 +38,13 @@ Status values:
 | 67570c4 | 18 Dec 2026 | 51 OK, PostgreSQL | 10/10 | None yet | 6/6 | 20/20 | 0 warnings |
 | b8806d4 | 18 Dec 2026 | Not rerun | 10/10 | 8/8 | Not rerun | Not rerun | Not rerun |
 | 1e272a6 | 18 Dec 2026 | Not rerun | Not rerun | Not rerun | 16/16 | 20/20 | Web image built |
+| d3fc068 | 19 Dec 2026 | 51 OK | 10/10 | 8/8 | 16/16 | 20/20 | 0 warnings |
 
-Commit b8806d4 changed only the HTTP test scripts, so the other suites were not rerun. Both HTTP suites passed twice in a row on the same stack. Commit 1e272a6 changed one web component and added a browser spec, so the API suites were not rerun.
+Commit b8806d4 changed only the HTTP test scripts, so the other suites were not rerun. Both HTTP suites passed twice in a row on the same stack. Commit 1e272a6 changed one web component and added a browser spec, so the API suites were not rerun. Commit d3fc068 ran every suite on a stack rebuilt from empty volumes (T14 rehearsal).
 
 ## Cases
 
-All rows refer to commit 1e272a6 and the environment above.
+All rows refer to commit d3fc068 and the environment above.
 
 | Test | Status | Gaps closed by |
 | --- | --- | --- |
@@ -60,7 +61,7 @@ All rows refer to commit 1e272a6 and the environment above.
 | T11 | Covered | Final run |
 | T12 | Covered | Final run |
 | T13 | Covered | Final run |
-| T14 | Not started | Task 8 |
+| T14 | Covered | Final run |
 
 Task numbers refer to the [Milestone 6 plan](superpowers/plans/2026-12-18-milestone-6-review.md).
 
@@ -144,9 +145,14 @@ Task numbers refer to the [Milestone 6 plan](superpowers/plans/2026-12-18-milest
 
 ### T14 Restore and rebuild
 
-- **Automated.** None yet.
-- **Manual.** None yet.
-- **Gaps.** Back up, restore into a separate `yaksa_restore` database, and compare row counts, receipt references and member numbers. Rebuild a clean environment. Repeat the core journeys at 360 and 1440 px.
+- **Automated.** `infra/restore-check.sh` backs up the Compose database with `pg_dump`, restores it into a separate `yaksa_restore` database, and compares the row count and a content fingerprint of every table. It fails on any difference, or if the source changes during the backup. It prints sample receipt references and member numbers from the restored copy.
+- **Manual.** Rehearsal on 19 Dec 2026, local only:
+  1. Removed the `yaksa-m6` stack and its volumes, then rebuilt it. The fresh seed held 18 accounts, 15 grants, 3 cases, 2 members and 6 programmes.
+  2. Populated it with `programmes.mjs` (10/10) and `acceptance.mjs` (8/8).
+  3. Ran the restore check. All 24 tables matched, including 6 receipts (first: YA-06D64B6131044E80) and 6 member numbers (first: YAKSA-2026-00001). Changing one field in the restored copy changed that table's fingerprint, so the comparison detects differences.
+  4. Repeated the browser journeys on the rebuilt stack: 16/16 at 360, 768 and 1440 px.
+  5. Signed in, rebuilt and restarted the API, and the session still worked, including a protected write. The sign-in keys live on the `keys` volume.
+- **Gaps.** None for the prototype. Before production: the sign-in keys are stored unencrypted on the volume, and backups are local files with no off-site copy or schedule.
 
 ## Defects found during Milestone 6
 
@@ -181,4 +187,5 @@ Still open, unchanged from the [decision table](../README.md#decisions-to-revisi
 
 - The Board review threshold stays configurable at ₦500,000 until it is confirmed.
 - Registration fees stay inactive. Document uploads stay optional.
+- Sign-in keys are not encrypted at rest, and backups have no off-site copy or schedule. Both need a decision before production.
 - No fluent editor has reviewed the Hausa text yet. This includes the new seed text in `apps/api/Seeder.cs`.

@@ -31,7 +31,7 @@ ConnectionStrings__Yaksa="Host=127.0.0.1;Port=55432;Database=yaksa;Username=yaks
 cd apps/web && npm ci && npm run dev -- -H 127.0.0.1 -p 3107
 ```
 
-- PostgreSQL is the only store; the API refuses to start without `ConnectionStrings__Yaksa`. Startup applies migrations, then runs `Seeder.RunAsync`, then serves. Reset demo data with `docker compose down -v`.
+- PostgreSQL is the only store; the API refuses to start without `ConnectionStrings__Yaksa`. Startup applies migrations, then runs `Seeder.RunAsync`, then serves. Reset demo data with `docker compose down -v`. That also removes the `keys` volume, which holds the API sign-in keys, so everyone is signed out.
 - Demo officer accounts exist only when `Demo__OfficerPassword` is set. Their logins are `08000000001` to `08000000015`, with roles listed in `docs/PROGRAMMES.md`. Tests read the same password from `DEMO_OFFICER_PASSWORD`.
 
 Checks, from the repository root:
@@ -41,6 +41,7 @@ dotnet build apps/api
 YAKSA_TEST_DB="Host=127.0.0.1;Port=55432;Username=yaksa;Password=..." dotnet run --project tests/MembershipChecks   # creates and drops its own database; local hosts only
 YAKSA_TEST_URL=http://127.0.0.1:3107 DEMO_OFFICER_PASSWORD=... node tests/programmes.mjs   # needs a running disposable Development stack
 YAKSA_TEST_URL=http://127.0.0.1:3107 DEMO_OFFICER_PASSWORD=... node tests/acceptance.mjs   # acceptance cases T03–T13 over HTTP, same stack
+sh infra/restore-check.sh [backup-file]   # T14: back up, restore into yaksa_restore, compare every table. Set COMPOSE_PROJECT_NAME for a named stack
 ```
 
 In `apps/web`:
