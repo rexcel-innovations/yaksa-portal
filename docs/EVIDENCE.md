@@ -75,7 +75,7 @@ Task numbers refer to the [Milestone 6 plan](superpowers/plans/2026-12-18-milest
 
 - **Automated.** `acceptance.spec.ts` at 360 and 1440 px: eight public and sign-in pages, in both languages, never scroll sideways and have a label on every form field. The keyboard reaches the discovery action, which shows a focus ring, and Enter opens the directory. The older specs check the approvals page and the Hausa discovery action.
 - **Manual.** None yet.
-- **Gaps.** 200% zoom, contrast, reading order, the full keyboard order and long Hausa text. These need the manual checklist.
+- **Gaps.** 200% zoom, contrast, reading order, the full keyboard order and long Hausa text. These need a person to run the [manual checklist](SESSIONS.md#t02-manual-checklist).
 
 ### T03 Search and listing rules
 
@@ -164,7 +164,7 @@ Task numbers refer to the [Milestone 6 plan](superpowers/plans/2026-12-18-milest
 
 ## Stakeholder sessions
 
-These are reported separately from functional results. They stay pending until people take part.
+These are reported separately from functional results. They stay pending until people take part. The prompts, setup, observation sheet and decision log are in [Sessions](SESSIONS.md).
 
 | Task | Participant | Date | Result |
 | --- | --- | --- | --- |
