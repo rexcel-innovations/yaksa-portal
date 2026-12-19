@@ -23,6 +23,8 @@ services:
       Membership__RegistrationFeeNaira: ${REGISTRATION_FEE_NAIRA:-}
       Governance__BoardThresholdNaira: ${BOARD_THRESHOLD_NAIRA:-500000}
       ConnectionStrings__Yaksa: Host=db;Database=yaksa;Username=yaksa;Password=${POSTGRES_PASSWORD}
+    volumes:
+      - keys:/home/app/.aspnet/DataProtection-Keys
     depends_on:
       db:
         condition: service_healthy
@@ -38,3 +40,4 @@ services:
       - api
 volumes:
   data:
+  keys:
