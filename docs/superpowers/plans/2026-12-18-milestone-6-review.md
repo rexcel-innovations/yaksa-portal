@@ -59,61 +59,61 @@
 
 ### Task 0: Baseline on 5b9b435 (no code)
 
-- [ ] `docker compose -p yaksa-m6 up --build -d` with generated `POSTGRES_PASSWORD` and `DEMO_OFFICER_PASSWORD`, kept outside the repo.
-- [ ] `YAKSA_TEST_URL=http://127.0.0.1:3107 DEMO_OFFICER_PASSWORD=… node tests/programmes.mjs`. Expected: every `PASS` line.
-- [ ] `BASE_URL=http://127.0.0.1:3107 DEMO_OFFICER_PASSWORD=… npx playwright test` in `apps/web`. Expected: all pass.
-- [ ] `dotnet run --project tests/MembershipChecks` (in-memory baseline). Expected: 33 OK.
-- [ ] Record the commit, tool versions and results for `docs/EVIDENCE.md`.
+- [x] `docker compose -p yaksa-m6 up --build -d` with generated `POSTGRES_PASSWORD` and `DEMO_OFFICER_PASSWORD`, kept outside the repo.
+- [x] `YAKSA_TEST_URL=http://127.0.0.1:3107 DEMO_OFFICER_PASSWORD=… node tests/programmes.mjs`. Expected: every `PASS` line.
+- [x] `BASE_URL=http://127.0.0.1:3107 DEMO_OFFICER_PASSWORD=… npx playwright test` in `apps/web`. Expected: all pass.
+- [x] `dotnet run --project tests/MembershipChecks` (in-memory baseline). Expected: 33 OK.
+- [x] Record the commit, tool versions and results for `docs/EVIDENCE.md`.
 
 ### Task 1: PostgreSQL only
 
 **Produces:** `YAKSA_TEST_DB` environment variable for the backend checks. Format: a connection string to a local server, and the checks refuse other hosts.
 
-- [ ] Change the backend checks first. `Program.cs` builds a fresh database named `yaksa_checks_<random>` from `YAKSA_TEST_DB`, runs `MigrateAsync`, creates the `Account` rows the checks use, and drops the database in `finally`. `HttpChecks.Run(connection)` uses `UseNpgsql`. Add a T06 assertion: exactly one `membership.approved` success in `AuditRecords`.
-- [ ] Run against the Compose db. Expected: it compiles and fails only where in-memory code paths remain, or passes.
-- [ ] Remove `UseInMemoryDatabase` and require `ConnectionStrings__Yaksa` in every environment. Delete the four `SemaphoreSlim` locks and the seven `IsRelational()` branches, so the transaction, lock and `FOR SHARE` code always runs. Remove the InMemory package.
-- [ ] Publish db on loopback in `compose.yaml`.
-- [ ] Rerun the backend checks. Expected: all OK, including the race on PostgreSQL.
+- [x] Change the backend checks first. `Program.cs` builds a fresh database named `yaksa_checks_<random>` from `YAKSA_TEST_DB`, runs `MigrateAsync`, creates the `Account` rows the checks use, and drops the database in `finally`. `HttpChecks.Run(connection)` uses `UseNpgsql`. Add a T06 assertion: exactly one `membership.approved` success in `AuditRecords`.
+- [x] Run against the Compose db. Expected: it compiles and fails only where in-memory code paths remain, or passes.
+- [x] Remove `UseInMemoryDatabase` and require `ConnectionStrings__Yaksa` in every environment. Delete the four `SemaphoreSlim` locks and the seven `IsRelational()` branches, so the transaction, lock and `FOR SHARE` code always runs. Remove the InMemory package.
+- [x] Publish db on loopback in `compose.yaml`.
+- [x] Rerun the backend checks. Expected: all OK, including the race on PostgreSQL.
 
 ### Task 2: One seeder, composition root and roles (F3, F4)
 
 **Produces:** `Seeder.RunAsync(IServiceProvider)`, `Portal.UsePortal(WebApplication)`, `Roles.*`, `Roles.Staff` (resolution order).
 
-- [ ] `Roles.cs`: one constant per role, plus `Staff` in the current `Opportunities.Staff` value order. Replace `Accounts.Officer`, `Access.Admin`, `Access.Reviewer` and every quoted role name.
-- [ ] `Seeder.cs`. Every step skips rows that already exist. All steps run in one transaction under `pg_advisory_xact_lock(Access.ChangeLock)`:
+- [x] `Roles.cs`: one constant per role, plus `Staff` in the current `Opportunities.Staff` value order. Replace `Accounts.Officer`, `Access.Admin`, `Access.Reviewer` and every quoted role name.
+- [x] `Seeder.cs`. Every step skips rows that already exist. All steps run in one transaction under `pg_advisory_xact_lock(Access.ChangeLock)`:
   - Development: programmes, all copied from `discovery.json` and the old `Listings` seed. Slugs and text stay the same. Closing dates become relative to the Kano date.
   - Development with `Demo:OfficerPassword`: officers and Identity roles (same numbers 08000000001–015), first grants (never revived), personas and the proposals fixture.
   - Otherwise: the production access bootstrap. Same rules as `Access.Bootstrap`.
-- [ ] `Portal.cs`: rate limiter, authentication, `Access.Authorize`, authorization, then the member group (no-store and CSRF filter), accounts, access, reviews, editorial, opportunities, public listings.
-- [ ] `Program.cs`: migrate, then `Seeder.RunAsync`, then `UsePortal`.
-- [ ] Delete `Listing`, `Discovery.Seed`, `discovery.json` and `Access.Bootstrap`. Add migration `RemoveListings` and check it only drops `Listings`.
-- [ ] Web: delete `enrichDemo` and the JSON import; drop the Dockerfile copy.
-- [ ] Backend checks: `HttpChecks` builds through `UsePortal` and reruns `Seeder.RunAsync` to prove idempotency and that a revoked grant is not revived.
-- [ ] Run the backend checks, `npm run build` and the render tests, then rebuild Compose and run `programmes.mjs`. Expected: all pass.
+- [x] `Portal.cs`: rate limiter, authentication, `Access.Authorize`, authorization, then the member group (no-store and CSRF filter), accounts, access, reviews, editorial, opportunities, public listings.
+- [x] `Program.cs`: migrate, then `Seeder.RunAsync`, then `UsePortal`.
+- [x] Delete `Listing`, `Discovery.Seed`, `discovery.json` and `Access.Bootstrap`. Add migration `RemoveListings` and check it only drops `Listings`.
+- [x] Web: delete `enrichDemo` and the JSON import; drop the Dockerfile copy.
+- [x] Backend checks: `HttpChecks` builds through `UsePortal` and reruns `Seeder.RunAsync` to prove idempotency and that a revoked grant is not revived.
+- [x] Run the backend checks, `npm run build` and the render tests, then rebuild Compose and run `programmes.mjs`. Expected: all pass.
 
 ### Task 3: Targeted fixes (F1, F2, F5, F6, F7)
 
-- [ ] F1: the hub filter also returns without saving for `ForbidHttpResult` and `ChallengeHttpResult`.
-- [ ] F2: `Invalid(Rules)` rejects a hosted route that has a destination. Make `Invalid` internal. Checks: hosted with a destination, external `http:`, and external `javascript:` are all invalid; valid hosted and external rules pass.
-- [ ] F5: `Kano.cs` with an `internal static TimeProvider Clock`. `Student.Today`, `Member.Number`, the Governance scheduled date and `Tick` use it. T09 check: closing day 2027-01-10. Expect 22:59:59Z → 200, 23:00:00Z → 409 `closed`, 23:00:01Z → 409, each with a separate applicant.
-- [ ] F6: `Api.cs` holds the shared helpers. Remove the copies.
-- [ ] F7: comment on the `/hub` group stating that the filter saves and handlers must not.
-- [ ] Run all suites again.
+- [x] F1: the hub filter also returns without saving for `ForbidHttpResult` and `ChallengeHttpResult`.
+- [x] F2: `Invalid(Rules)` rejects a hosted route that has a destination. Make `Invalid` internal. Checks: hosted with a destination, external `http:`, and external `javascript:` are all invalid; valid hosted and external rules pass.
+- [x] F5: `Kano.cs` with an `internal static TimeProvider Clock`. `Student.Today`, `Member.Number`, the Governance scheduled date and `Tick` use it. T09 check: closing day 2027-01-10. Expect 22:59:59Z → 200, 23:00:00Z → 409 `closed`, 23:00:01Z → 409, each with a separate applicant.
+- [x] F6: `Api.cs` holds the shared helpers. Remove the copies.
+- [x] F7: comment on the `/hub` group stating that the filter saves and handlers must not.
+- [x] Run all suites again.
 
 ### Task 4: Demo fixture in the seeder
 
-- [ ] Personas 08000000021 (returned case), 08000000022 (active member) and 08000000023 (alumnus with a visible mentor profile). Use fictional names containing "Demo". Each gets a case history row. The password is `Demo:OfficerPassword`.
-- [ ] Proposals: a draft (review item at draft, by the Academic Director) and a withdrawn programme (state withdrawn, with a review item).
-- [ ] Reset: `docker compose -p yaksa-m6 down -v` then `up`. Documented in the README.
-- [ ] Checks: rerunning the seeder adds no rows; the public API excludes draft and withdrawn.
+- [x] Personas 08000000021 (returned case), 08000000022 (active member) and 08000000023 (alumnus with a visible mentor profile). Use fictional names containing "Demo". Each gets a case history row. The password is `Demo:OfficerPassword`.
+- [x] Proposals: a draft (review item at draft, by the Academic Director) and a withdrawn programme (state withdrawn, with a review item).
+- [x] Reset: `docker compose -p yaksa-m6 down -v` then `up`. Documented in the README.
+- [x] Checks: rerunning the seeder adds no rows; the public API excludes draft and withdrawn.
 
 ### Task 5: Evidence register (Phase 1)
 
-- [ ] `docs/EVIDENCE.md`: one row per case (status, commit, environment, automated evidence, manual evidence, gaps), plus sessions (pending) and decisions. Link it from `docs/ACCEPTANCE.md`.
+- [x] `docs/EVIDENCE.md`: one row per case (status, commit, environment, automated evidence, manual evidence, gaps), plus sessions (pending) and decisions. Link it from `docs/ACCEPTANCE.md`.
 
 ### Task 6: API acceptance gaps (Phase 2)
 
-- [ ] `tests/client.mjs` (shared client); `tests/acceptance.mjs` covering:
+- [x] `tests/client.mjs` (shared client); `tests/acceptance.mjs` covering:
   - T05: one case with its history, no fee.
   - T06: race over HTTP plus approve vs. return.
   - T07: decline reason visible to its owner only; `cases/{id}` 403 for other users and the Editor; notices 403 for pending and declined users.
@@ -121,20 +121,20 @@
   - T09: receipt kept after withdrawal.
   - T11: blank criteria, `http:` and `javascript:` rejected with 400; corrected proposal approved and listed.
   - T03: draft and withdrawn absent from the public API.
-- [ ] In `programmes.mjs`: T12 (only the applicant sees the decision) and T13 (unique bio and answer text absent from the audit).
+- [x] In `programmes.mjs`: T12 (only the applicant sees the decision) and T13 (unique bio and answer text absent from the audit).
 
 ### Task 7: Browser journeys (Phase 3)
 
-- [ ] `apps/web/tests/acceptance.spec.ts` at 360 and 1440, covering T01, T02, T03, T04 and T08 as listed in the review. Fix `portal.tsx:49` so the language toggle keeps `return`.
+- [x] `apps/web/tests/acceptance.spec.ts` at 360 and 1440, covering T01, T02, T03, T04 and T08 as listed in the review. Fix `portal.tsx:49` so the language toggle keeps `return`.
 
 ### Task 8: Rehearsal and T14 (Phase 4)
 
-- [ ] Key volume. Check that a session survives an API rebuild.
-- [ ] `infra/restore-check.sh`: `pg_dump -Fc` in the db container, restore into `yaksa_restore`, compare row counts per table and fingerprints of receipts and member numbers, and exit non-zero on any difference.
-- [ ] Rehearse: populate, back up, rebuild clean, check the restore, then repeat the core journeys at 360 and 1440.
+- [x] Key volume. Check that a session survives an API rebuild.
+- [x] `infra/restore-check.sh`: `pg_dump -Fc` in the db container, restore into `yaksa_restore`, compare row counts per table and fingerprints of receipts and member numbers, and exit non-zero on any difference.
+- [x] Rehearse: populate, back up, rebuild clean, check the restore, then repeat the core journeys at 360 and 1440.
 
 ### Task 9: Manual checks, session kit, close-out (Phases 5–6)
 
-- [ ] T02 manual checklist; Hausa review pending.
-- [ ] Session script: a student discovers an opportunity, an officer verifies an applicant, an editor corrects an event date. Include the observation sheet and decision log.
-- [ ] Final `EVIDENCE.md`, README milestone line and `CLAUDE.md` handoff.
+- [x] T02 manual checklist; Hausa review pending.
+- [x] Session script: a student discovers an opportunity, an officer verifies an applicant, an editor corrects an event date. Include the observation sheet and decision log.
+- [x] Final `EVIDENCE.md`, README milestone line and `CLAUDE.md` handoff.
