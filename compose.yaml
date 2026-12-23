@@ -8,6 +8,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
     volumes:
       - data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${YAKSA_DB_PORT:-55432}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U yaksa -d yaksa"]
       interval: 3s
@@ -21,6 +23,8 @@ services:
       Membership__RegistrationFeeNaira: ${REGISTRATION_FEE_NAIRA:-}
       Governance__BoardThresholdNaira: ${BOARD_THRESHOLD_NAIRA:-500000}
       ConnectionStrings__Yaksa: Host=db;Database=yaksa;Username=yaksa;Password=${POSTGRES_PASSWORD}
+    volumes:
+      - keys:/home/app/.aspnet/DataProtection-Keys
     depends_on:
       db:
         condition: service_healthy
@@ -36,3 +40,4 @@ services:
       - api
 volumes:
   data:
+  keys:

@@ -46,7 +46,13 @@ export function Portal({initialHausa,target}:{initialHausa:boolean;target:string
   const home=ha?"/?lang=ha":"/";
   return <main className="membership">
     <div className="wrap bar"><a className="brand" href={home}><img src="/crest.webp" width="54" alt=""/>YAKSA</a>
-      <button className="text" onClick={()=>{language(!ha);document.documentElement.lang=ha?"en":"ha";history.replaceState(null,"",ha?"/membership":"?lang=ha")}}>{t("Hausa","English")}</button>
+      <button className="text" onClick={()=>{
+        language(!ha);document.documentElement.lang=ha?"en":"ha";
+        // Keep the other query parameters, such as the sign-in return path.
+        const url=new URL(location.href);
+        if(ha)url.searchParams.delete("lang");else url.searchParams.set("lang","ha");
+        history.replaceState(null,"",url);
+      }}>{t("Hausa","English")}</button>
     </div>
     <section className="panel">
       <div className="tag">{t("Membership · Prototype","Rajista · Gwaji")}</div>

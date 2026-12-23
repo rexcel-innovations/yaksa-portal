@@ -1,36 +1,8 @@
 // Run only against a disposable local Development database. Creates fictional records.
 import assert from "node:assert/strict";
-import {randomUUID,randomInt} from "node:crypto";
-const base=process.env.YAKSA_TEST_URL;
-assert.ok(/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(base||"")&&process.env.DEMO_OFFICER_PASSWORD);
-function client(){
-  const jar=new Map();
-  return async function call(path,data,expected=200){
-    const headers={};
-    if(data){
-      headers["X-Yaksa-CSRF"]=(await call("csrf")).token;
-      headers["Content-Type"]="application/json";
-    }
-    headers.Cookie=Array.from(jar,([k,v])=>k+"="+v).join("; ");
-    const res=await fetch(base+"/api/v1/member/"+path,{headers,method:data?"POST":"GET",
-      body:data?JSON.stringify(data):undefined,signal:AbortSignal.timeout(10000)});
-    for(const cookie of res.headers.getSetCookie()){
-      const [name,value]=cookie.split(";")[0].split("=");jar.set(name,value);
-    }
-    const result=await res.json().catch(()=>({}));
-    assert.equal(res.status,expected,path+" returned "+res.status+" "+(result.error||""));
-    return result;
-  };
-}
-const phone=()=>"0800"+randomInt(1000000,9999999);
-async function create(){
- const c=client(),login=phone();
- await c("register",{login,password:randomUUID()});
- return Object.assign(c,{login});
-}
-const [officer,second,director,committee,president,trustee,secretary,finance,assistant]=await Promise.all([1,2,3,4,5,6,7,8,9].map(async n=>{
- const c=client();await c("login",{login:"0800000000"+n,password:process.env.DEMO_OFFICER_PASSWORD});return c;
-}));
+import {randomUUID} from "node:crypto";
+import {base,client,create,demo,motion} from "./client.mjs";
+const [officer,second,director,committee,president,trustee,secretary,finance,assistant]=await Promise.all([1,2,3,4,5,6,7,8,9].map(n=>demo("0800000000"+n)));
 const [student,other,third,sponsor]=await Promise.all([1,2,3,4].map(create));
 await client()("admin",undefined,401);
 await student("admin",undefined,403);
@@ -39,9 +11,6 @@ const proposal={objective:"Exam access",opens:"2026-01-01",delivery:"2099-02-01"
  level:"secondary",route:"hosted",audience:"public",ward:"",gender:"",description:"Example",benefit:"Exam fees",
  criteria:"Exam preparation",selection:"combined",repeat:"allow",months:0,intake:2,places:1,value:25000,closes:"2099-01-01",
  questions:[{label:"Exam",kind:"choice",required:true,choices:["JAMB","NECO"]}]};
-async function motion(client,id,action,token,extra={},status=200){
- return client("hub/"+id+"/govern",{action,token,reason:"Example record",...extra},status);
-}
 const save=rules=>motion(director,"new","save",null,{rules:{...proposal,...rules}});
 async function approve(d,positive=true){
  let v=await motion(director,d.id,"submit",d.token);
@@ -158,6 +127,9 @@ for(const [n,x] of [a,c].entries()){
    await decide(student,x.reference,"assessed",403);
    await revoke(self);
    await decide(reviewer,x.reference,"assessed");
+   // T12: only the applicant sees the decision in a personal dashboard.
+   assert.ok((await student("hub")).notices.some(n=>n.subject===x.reference&&n.action==="assessed"));
+   for(const user of [other,third])assert.ok(!JSON.stringify(await user("hub")).includes(x.reference));
    await decide(reviewer,x.reference,"assessed",409,before);
    await revoke(assignment);
    assert.ok(!(await reviewer("hub")).entries.some(x=>x.programmeId===id));
@@ -247,7 +219,8 @@ const attachment=await createPublished({level:"any",questions:[
 const pdf="data:application/pdf;base64,"+Buffer.from("%PDF-1.4\n%%EOF").toString("base64");
 await third(attachment+"apply",{...apply,answers:["91","2026-02-31","Example",pdf]},400);
 await third(attachment+"apply",{...apply,answers:["91","2026-02-28","Example","bad"]},400);
-await third(attachment+"apply",{...apply,answers:["91","2026-02-28","Example",pdf]});
+const secretBio="Private "+randomUUID().slice(0,8);
+await third(attachment+"apply",{...apply,bio:{...apply.bio,name:secretBio},answers:["91","2026-02-28",secretBio+" answer",pdf]});
 const stats=(await director("hub")).programmes.find(p=>p.id===id);
 assert.equal(stats.allocated,1);
 assert.equal(stats.delivered,25000);
@@ -312,4 +285,8 @@ assert.ok(audit.items.some(x=>x.outcome==="success"&&x.actor&&x.requestId));
 assert.ok((await admin("access/audit?query=403")).total>0);
 const ledger=await admin("access/audit");
 assert.ok(!JSON.stringify(ledger).includes("Test evidence")&&!JSON.stringify(ledger).includes(temp.login));
+// T13: applicant details and answers reach officers but never the audit.
+assert.ok((await officer("hub")).entries.some(e=>e.person?.name===secretBio&&e.answers.includes(secretBio+" answer")));
+assert.equal((await admin("access/audit?query="+encodeURIComponent(secretBio))).total,0);
+assert.ok(!JSON.stringify(ledger).includes(secretBio));
 console.log("PASS appointment separation, scopes, self-review, live revocation, stale writes and audit privacy");

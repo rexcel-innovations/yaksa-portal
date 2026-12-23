@@ -1,5 +1,3 @@
-import profiles from "../../../api/discovery.json";
-
 export type Filters = {lang?:string;q?:string;type?:string;level?:string;status?:string};
 export type Listing = {
   slug:string; title:string; category:string; description:string; closes:string;
@@ -33,20 +31,6 @@ export function closedOn(date:string, now=Date.now()){
   return now >= Date.parse(date+"T00:00:00+01:00")+86400000;
 }
 
-// Older running demo APIs return only the original three records until restarted.
-function enrichDemo(rows:Listing[],ha:boolean){
-  const i=ha?1:0;
-  const result:Listing[]=[];
-  for(const p of profiles){
-    const row=rows.find(r=>r.slug===p.slug);
-    if(!row&&!p.title) continue;
-    result.push({...p, ...row, title:row?.title??p.title![i],
-      category:types[p.type as keyof typeof types][i],
-      description:row?.description??p.description![i], closes:row?.closes??p.closes!,
-      benefit:p.benefit[i],criteria:p.criteria[i],closed:false});
-  }
-  return result;
-}
 export async function catalog(ha:boolean):Promise<Listing[]|null>{
   try{
     const api=process.env.API_URL||"http://127.0.0.1:5157";
@@ -54,8 +38,7 @@ export async function catalog(ha:boolean):Promise<Listing[]|null>{
       {cache:"no-store",signal:AbortSignal.timeout(4000)});
     if(!res.ok) return null;
     const rows:Listing[]=await res.json();
-    const data=rows.length&&!rows[0].provider ? enrichDemo(rows,ha) : rows;
-    return data.map(item=>({...item,closed:item.closed||closedOn(item.closes)}))
+    return rows.map(item=>({...item,closed:item.closed||closedOn(item.closes)}))
       .sort((a,b)=>Number(a.closed)-Number(b.closed)||a.closes.localeCompare(b.closes));
   }catch{return null}
 }

@@ -28,17 +28,32 @@ export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
 docker compose up --build
 ```
 
-Open [YAKSA](http://127.0.0.1:3107) or [Hausa](http://127.0.0.1:3107/?lang=ha). Keep the same password when restarting an existing volume. The API applies pending migrations and seeds an empty development database. Compose is for local development only.
+Open [YAKSA](http://127.0.0.1:3107) or [Hausa](http://127.0.0.1:3107/?lang=ha). Keep the same password when restarting an existing volume. Compose is for local development only.
+
+At startup the API applies pending migrations. It then runs `apps/api/Seeder.cs`, which holds all seed data and adds only what is missing. Demo closing dates count from the day of the first seed. To reset the demo data, run `docker compose down -v`, then start again.
+
+When `DEMO_OFFICER_PASSWORD` is set, the seeder also adds fictional people. They all use that password.
+
+| Login | Who |
+| --- | --- |
+| 08000000001 to 08000000015 | One officer for each role. See [Programmes](docs/PROGRAMMES.md). |
+| 08000000021 | Student whose application was returned for a correction |
+| 08000000022 | Active member with a card |
+| 08000000023 | Alumna listed as a mentor |
+| 08000000024 | Applicant waiting for an officer's review |
+
+The seeder also adds a draft proposal and a withdrawn programme by the Academic Director. Neither appears in public listings. It also publishes a sample event, "Study skills day", two weeks after the first seed, for the editor session in [Sessions](docs/SESSIONS.md).
 
 ### Without Docker
 
-Use .NET 10 and Node 24. In one terminal from the repository root run
+Use .NET 10 and Node 24. The API needs PostgreSQL. Compose publishes its database on 127.0.0.1:55432 only. Set `YAKSA_DB_PORT` to change the port. In one terminal from the repository root run
 
 ```sh
-ASPNETCORE_ENVIRONMENT=Development dotnet run --project apps/api -- --urls http://127.0.0.1:5157
+docker compose up -d db
+ConnectionStrings__Yaksa="Host=127.0.0.1;Port=55432;Database=yaksa;Username=yaksa;Password=$POSTGRES_PASSWORD" ASPNETCORE_ENVIRONMENT=Development dotnet run --project apps/api -- --urls http://127.0.0.1:5157
 ```
 
-Without a connection string the development API stores sample data and accounts in memory until restart. Set ConnectionStrings__Yaksa to use a dedicated PostgreSQL database instead. In another terminal run
+In another terminal run
 
 ```sh
 cd apps/web
@@ -48,7 +63,7 @@ npm run dev -- -H 127.0.0.1 -p 3107
 
 ### Checks
 
-Run `dotnet build apps/api` at the root. In apps/web run `npm run build` and `node --test tests/render.cjs`. The latter uses mocked HTTP responses. With the site and API running, run `npx playwright install chromium` and `npm test` for browser checks at 360, 768 and 1440 pixels. Inspect the screenshots under test-results.
+Run `dotnet build apps/api` at the root. Run the backend checks with `YAKSA_TEST_DB="Host=127.0.0.1;Port=55432;Username=yaksa;Password=$POSTGRES_PASSWORD" dotnet run --project tests/MembershipChecks`. Each run creates its own database on that server and drops it afterwards. In apps/web run `npm run build` and `node --test tests/render.cjs`. The latter uses mocked HTTP responses. With the site and API running, run `npx playwright install chromium` and `npm test` for browser checks at 360, 768 and 1440 pixels. Inspect the screenshots under test-results.
 
 The bilingual directory supports search, filters and demonstration provider links. Students use /membership and /hub. Officer sign-in opens /admin. The shared menu links to membership, programmes, approvals, applications, beneficiaries, reports, notifications and profile according to role. Use **Open** to inspect records and **My profile** to sign out. The illustration is original placeholder artwork. Impact figures are omitted until verified. Hausa text requires editorial review.
 

@@ -406,43 +406,6 @@ namespace Yaksa.Migrations
                     b.ToTable("Introductions");
                 });
 
-            modelBuilder.Entity("Listing", b =>
-                {
-                    b.Property<string>("Slug")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Category")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("CategoryHa")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<DateOnly>("Closes")
-                        .HasColumnType("date");
-
-                    b.Property<string>("Description")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("DescriptionHa")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Title")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("TitleHa")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.HasKey("Slug");
-
-                    b.ToTable("Listings");
-                });
-
             modelBuilder.Entity("Mandate", b =>
                 {
                     b.Property<Guid>("Id")

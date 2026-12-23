@@ -1,17 +1,18 @@
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using static Api;
 
 record Motion(string Action,string Reason,Guid? Token=null,Rules? Rules=null,DateTimeOffset? Until=null,
     string? Minutes=null,Guid[]? Candidates=null);
 static partial class Opportunities
 {
     static string Office(string type)=>type switch{
-        "assistance" or "welfare"=>"WelfareOfficer","sport"=>"SportsDirector",
-        "social" or "community"=>"SocialDirector","awareness"=>"PublicRelations",_=>"AcademicDirector"};
+        "assistance" or "welfare"=>Roles.WelfareOfficer,"sport"=>Roles.SportsDirector,
+        "social" or "community"=>Roles.SocialDirector,"awareness"=>Roles.PublicRelations,_=>Roles.AcademicDirector};
     static string Reviewer(string stage)=>stage switch{
-        "secretary"=>"SecretaryGeneral","finance"=>"FinancialSecretary","president"=>"President",
-        "board"=>"Trustee",_=>""};
+        "secretary"=>Roles.SecretaryGeneral,"finance"=>Roles.FinancialSecretary,"president"=>Roles.President,
+        "board"=>Roles.Trustee,_=>""};
     static decimal Total(Rules r)=>r.Value*r.Places+r.Costs;
     static bool Money(decimal n)=>n is >=0 and <=1000000000000 && decimal.Round(n,2)==n;
     static bool Incomplete(Rules r)=>Invalid(r)||Blank(r.Objective,1500)||r.Documents?.Length>2000||
@@ -44,7 +45,7 @@ static partial class Opportunities
     }
     static async Task<IResult> Govern(string programme,Motion m,ClaimsPrincipal user,PortalDb db,IConfiguration config)
     {
-        var actor=Id(user);var role=Role(user);var now=DateTime.UtcNow;
+        var actor=UserId(user);var role=Role(user);var now=DateTime.UtcNow;
         if(Blank(m.Reason,1000))return Error("reason");
         var creating=programme=="new";if(creating)programme=Guid.NewGuid().ToString("N");
         var p=await db.Programmes.FindAsync(programme);
@@ -89,7 +90,7 @@ static partial class Opportunities
                 else p.Paused=Fairness(p.Read())!=Fairness(r);
             }
         }else if(m.Action=="withdraw"&&((actor==item.Author&&role==Office(r.Type)&&stage is "draft" or "returned" or "secretary" or "finance" or "president" or "board")||
-            role=="President"&&stage is "published" or "scheduled")){
+            role==Roles.President&&stage is "published" or "scheduled")){
             next="withdrawn";
             if(p!=null){
                 p.Paused=false;
@@ -99,23 +100,23 @@ static partial class Opportunities
                         Log(db,actor,e.UserId,e.Reference,"programme withdrawn",reason);
                 }
             }
-        }else if(m.Action=="endDelegation"&&stage=="secretary"&&role=="President"&&item.DelegateUntil>now){
+        }else if(m.Action=="endDelegation"&&stage=="secretary"&&role==Roles.President&&item.DelegateUntil>now){
             item.DelegateUntil=null;
             next=stage;
-        }else if(m.Action=="delegate"&&stage=="secretary"&&role=="President"&&m.Until>now&&m.Until<=now.AddDays(30)){
+        }else if(m.Action=="delegate"&&stage=="secretary"&&role==Roles.President&&m.Until>now&&m.Until<=now.AddDays(30)){
             item.DelegateUntil=m.Until.Value.UtcDateTime;
             reason+=" · AssistantSecretary until "+item.DelegateUntil.Value.ToString("O");
             next=stage;
         }else{
             if(actor==item.Author||Reviewer(stage)==""||role!=Reviewer(stage)&&
-                !(stage=="secretary"&&role=="AssistantSecretary"&&item.DelegateUntil>now))return Results.Forbid();
+                !(stage=="secretary"&&role==Roles.AssistantSecretary&&item.DelegateUntil>now))return Results.Forbid();
             if(m.Action=="return")next="returned";
             else if(stage=="secretary"&&m.Action is "recommend" or "adviseReject")next=Total(r)>0?"finance":"president";
             else if(stage=="finance"&&m.Action=="confirm")next="president";
             else if(stage=="president"&&m.Action=="reject"){
                 next="rejected";if(p!=null)p.Paused=false;
             }else if(stage=="president"&&m.Action=="approve"){
-                if(m.Until is {} at&&(at<=now||DateOnly.FromDateTime(at.UtcDateTime.AddHours(1))>r.Closes))return Error("fields");
+                if(m.Until is {} at&&(at<=now||Kano.Date(at.UtcDateTime)>r.Closes))return Error("fields");
                 item.Release=m.Until?.UtcDateTime;
                 next=Total(r)>item.Threshold?"board":item.Release>now?"scheduled":"published";
             }else if(stage=="board"&&m.Action=="resolve"){

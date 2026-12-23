@@ -10,7 +10,6 @@ using System.Text.RegularExpressions;
 record Credentials(string Login, string Password, string? Email, string? Code);
 static class Accounts
 {
-    public const string Officer = "RegistrationOfficer";
     public static string? Phone(string? value)
     {
         var s = Regex.Replace(value ?? "", @"[\s()-]", "");
@@ -49,46 +48,8 @@ static class Accounts
             o.AddFixedWindowLimiter("auth",l=>{l.PermitLimit=40;l.Window=TimeSpan.FromMinutes(1);});
         });
     }
-    public static async Task MapAccounts(this WebApplication app)
+    public static void Map(RouteGroupBuilder api)
     {
-        if (app.Environment.IsDevelopment())
-        {
-            using var scope=app.Services.CreateScope();
-            var services=scope.ServiceProvider;
-            var users=services.GetRequiredService<UserManager<Account>>();
-            var roles=services.GetRequiredService<RoleManager<IdentityRole>>();
-            var secret=app.Configuration["Demo:OfficerPassword"];
-            if (!string.IsNullOrEmpty(secret))
-            {
-                if (!await roles.RoleExistsAsync(Officer)) await roles.CreateAsync(new(Officer));
-                foreach(var (phone,role) in Opportunities.Staff)
-                {
-                    if(!await roles.RoleExistsAsync(role)) await roles.CreateAsync(new(role));
-                    var existing=await users.FindByNameAsync(phone);
-                    if(existing!=null){
-                        if(!await users.IsInRoleAsync(existing,role)) throw new InvalidOperationException("Demo officer number already taken");
-                        continue;
-                    }
-                    var user=new Account{UserName=phone,PhoneNumber=phone};
-                    if(!(await users.CreateAsync(user,secret)).Succeeded || !(await users.AddToRoleAsync(user,role)).Succeeded)
-                        throw new InvalidOperationException("Unable to bootstrap demo officers. Check password length.");
-                }
-            }
-        }
-        await Access.Bootstrap(app);
-        app.UseRateLimiter();
-        app.UseAuthentication();
-        app.Use(Access.Authorize);
-        app.UseAuthorization();
-        var api=app.MapGroup("/api/v1/member");
-        api.AddEndpointFilter(async (ctx,next)=>{
-            var http=ctx.HttpContext;
-            http.Response.Headers.CacheControl="private, no-store";
-            if(HttpMethods.IsPost(http.Request.Method) &&
-                !await http.RequestServices.GetRequiredService<IAntiforgery>().IsRequestValidAsync(http))
-                return Results.BadRequest(new{error="csrf"});
-            return await next(ctx);
-        });
         api.MapGet("/csrf",(HttpContext ctx,IAntiforgery csrf)=>new{token=csrf.GetAndStoreTokens(ctx).RequestToken});
         api.MapPost("/register",Register).RequireRateLimiting("auth");
         api.MapPost("/login",Login).RequireRateLimiting("auth");
@@ -96,15 +57,12 @@ static class Accounts
         api.MapPost("/logout",async (SignInManager<Account> sign)=>{
             await sign.SignOutAsync();return Results.Ok(new{});
         }).RequireAuthorization();
-        Access.Map(api);
-        Reviews.Map(api);
-        Opportunities.Map(api);
     }
     public static async Task<IResult> Register(Credentials input,UserManager<Account> users,SignInManager<Account> sign)
     {
         var phone=Phone(input.Login);
         var email=string.IsNullOrWhiteSpace(input.Email)?null:input.Email.Trim();
-        if(phone==null || Opportunities.Staff.ContainsKey(phone) ||
+        if(phone==null || Seeder.IsDemoLogin(phone) ||
            (email!=null && (!MailAddress.TryCreate(email,out var address)||address.Address!=email)) ||
            string.IsNullOrEmpty(input.Password)||input.Password.Length<12) return Results.BadRequest(new{error="registration"});
         var user=new Account{UserName=phone,PhoneNumber=phone,Email=email};

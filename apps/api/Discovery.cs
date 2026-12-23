@@ -1,34 +1,11 @@
 using Microsoft.EntityFrameworkCore;
-using System.Text.Json;
-using System.Text.Json.Serialization;
-
-record Profile(string Slug, string Type, string Provider, string Level, string Route,
-    bool Members, string[] Benefit, string[] Criteria, string[]? Title,
-    string[]? Description, DateOnly? Closes);
 
 static class Discovery
 {
-    static readonly Profile[] Profiles = JsonSerializer.Deserialize<Profile[]>(
-        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "discovery.json")),
-        JsonSerializerOptions.Web)!;
-
-    public static async Task Seed(PortalDb db)
+    public static void Map(RouteGroupBuilder group)
     {
-        var rows=await db.Listings.ToDictionaryAsync(x=>x.Slug);
-        foreach(var p in Profiles)
-        {
-            if(await db.Programmes.FindAsync(p.Slug)!=null)continue;
-            var row=rows.GetValueOrDefault(p.Slug);
-            if(row==null && p.Title==null)continue;
-            var rules=new Rules(p.Title?[0]??row!.Title,p.Type,p.Provider,"association",p.Level,p.Route,
-                p.Members?"member":"public","","",p.Description?[0]??row!.Description,p.Benefit[0],p.Criteria[0],
-                "committee","allow",0,300,50,0,p.Closes??row!.Closes,
-                p.Route=="hosted"?[new("Why are you applying? / Me ya sa kake nema?","text",true,[]),
-                    new("Supporting image / Takarda","image",false,[])]:[],null,
-                p.Title?[1]??row!.TitleHa,p.Description?[1]??row!.DescriptionHa,p.Benefit[1],p.Criteria[1]);
-            db.Programmes.Add(new(){Id=p.Slug,State="published",Definition=JsonSerializer.Serialize(rules)});
-        }
-        await db.SaveChangesAsync();
+        group.MapGet("",(PortalDb db,HttpRequest request)=>List(db,request.Query));
+        group.MapGet("/{slug}",(string slug,PortalDb db,HttpRequest request)=>List(db,request.Query,slug));
     }
 
     public static async Task<IResult> List(PortalDb db,IQueryCollection q,string? slug=null)
